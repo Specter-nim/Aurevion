@@ -190,3 +190,66 @@ uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 # 8. Al terminar, detener limpiamente el contenedor sin borrar volúmenes
 docker compose -f docker-compose.dev.yml down
 ```
+
+---
+
+## Sesión 3 — Cierre de Fase 1: Persistencia `asyncpg`, Servicios Atómicos, API REST v1 y Suite de Pruebas (27/12/2026)
+
+### 1. Inventario de Archivos Creados / Actualizados en Cierre de Fase 1
+- **Core y configuración:**
+  - [`backend/pyproject.toml`](./backend/pyproject.toml) *(dependencias 100 % MIT / Apache 2.0 / BSD: `fastapi`, `uvicorn`, `pydantic`, `asyncpg`, `pytest`, `httpx`)*
+  - [`pytest.ini`](./pytest.ini) *(configuración de `pythonpath = backend` y marcador `integration`)*
+  - [`backend/app/core/config.py`](./backend/app/core/config.py) *(pool `min_size=2`, `max_size=10`, CORS restringido a `localhost`/`127.0.0.1`, normalización `asyncpg_dsn`)*
+  - [`backend/app/core/database.py`](./backend/app/core/database.py) *(pool `asyncpg` gestionado en `lifespan`, context managers `connection()` y `transaction()`)*
+  - [`backend/app/core/errors.py`](./backend/app/core/errors.py) *(manejo centralizado HTTP 400, 403, 404, 409, 422, 500, 503 sin fuga de stacktraces ni SQL)*
+  - [`backend/app/core/security.py`](./backend/app/core/security.py) *(validación estricta `X-Tenant-Id`, `X-Actor-Id`, `X-Actor-Role`, RBAC de escritura)*
+- **Capa de persistencia parametrizada (`backend/app/repositories/`):**
+  - [`audit_repository.py`](./backend/app/repositories/audit_repository.py)
+  - [`entity_repository.py`](./backend/app/repositories/entity_repository.py) *(CRUD + filtros JSONB `@>` sobre índice GIN + borrado lógico)*
+  - [`relationship_repository.py`](./backend/app/repositories/relationship_repository.py) *(validación de pertenencia al mismo `tenant_id`, filtros y revocación lógica)*
+  - [`case_repository.py`](./backend/app/repositories/case_repository.py) *(CRUD + vinculación/desvinculación en `core.case_entities`)*
+  - [`document_repository.py`](./backend/app/repositories/document_repository.py) *(ingesta SHA-256 + filtros FTS `fts_es`/`fts_en`)*
+- **Schemas Pydantic v2 (`backend/app/schemas/`):**
+  - [`common.py`](./backend/app/schemas/common.py), [`entities.py`](./backend/app/schemas/entities.py), [`relationships.py`](./backend/app/schemas/relationships.py), [`cases.py`](./backend/app/schemas/cases.py), [`documents.py`](./backend/app/schemas/documents.py), [`audit.py`](./backend/app/schemas/audit.py)
+- **Servicios con transacciones atómicas y auditoría (`backend/app/services/`):**
+  - [`entity_service.py`](./backend/app/services/entity_service.py), [`relationship_service.py`](./backend/app/services/relationship_service.py), [`case_service.py`](./backend/app/services/case_service.py), [`document_service.py`](./backend/app/services/document_service.py), [`audit_service.py`](./backend/app/services/audit_service.py)
+- **API REST v1 y healthchecks (`backend/app/api/` y `main.py`):**
+  - [`backend/app/api/health.py`](./backend/app/api/health.py) (`/health`, `/health/db`, `/api/v1/health`)
+  - [`backend/app/api/v1/entities.py`](./backend/app/api/v1/entities.py), [`relationships.py`](./backend/app/api/v1/relationships.py), [`cases.py`](./backend/app/api/v1/cases.py), [`documents.py`](./backend/app/api/v1/documents.py), [`audit_logs.py`](./backend/app/api/v1/audit_logs.py), [`router.py`](./backend/app/api/v1/router.py)
+  - [`backend/app/main.py`](./backend/app/main.py)
+- **Pruebas automatizadas (`tests/`):**
+  - [`tests/test_api_v1_unit.py`](./tests/test_api_v1_unit.py) *(pruebas unitarias de todos los endpoints v1, aislamiento por tenant, rechazo de auto-bucles/ventanas inválidas, RBAC y trazas de auditoría)*
+  - [`tests/integration/test_postgres_phase1.py`](./tests/integration/test_postgres_phase1.py) *(integración real contra `aurevion-dev-postgres`, aislamiento entre 2 tenants y validación del trigger `append-only` en `audit.audit_logs`)*
+
+### 2. Resultados Exactos de Validaciones Ejecutadas
+- `python -m compileall -q backend tests` → **Exit code `0`** (`OK`)
+- `python -m pytest -v tests` → **`12 passed, 1 skipped in 1.23s`** *(la prueba omitida corresponde a `@pytest.mark.integration` sin `AUREVION_RUN_INTEGRATION_TESTS=1`)*
+
+### 3. Comandos Manuales de PowerShell (Integración Real y Arranque Local)
+
+```powershell
+# 1. Instalar asyncpg (Apache 2.0) si aún no está instalado en tu entorno Python
+python -m pip install asyncpg
+
+# 2. Asegurar que aurevion-dev-postgres esté levantado y saludable
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+docker ps --filter "name=aurevion-dev-postgres"
+
+# 3. Cargar variables de .env en la sesión actual de PowerShell
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+    $parts = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($parts[0].Trim(), $parts[1].Trim(), 'Process')
+}
+
+# 4. Ejecutar pruebas de integración reales contra aurevion-dev-postgres
+$env:AUREVION_RUN_INTEGRATION_TESTS = "1"
+python -m pytest -v -m integration tests
+
+# 5. Levantar la API FastAPI en 127.0.0.1:8000 y verificar /health/db
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+# En otra terminal:
+# Invoke-RestMethod http://127.0.0.1:8000/health/db
+
+# 6. Al terminar, detener limpiamente el contenedor de desarrollo
+docker compose -f docker-compose.dev.yml down
+```

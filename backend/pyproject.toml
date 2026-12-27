@@ -7,7 +7,6 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.10.0",
-    "sqlalchemy>=2.0.36",
     "asyncpg>=0.30.0",
 ]
 
@@ -20,3 +19,6 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["backend"]
 testpaths = ["tests"]
+markers = [
+    "integration: tests requiring a running PostgreSQL aurevion-dev-postgres container",
+]

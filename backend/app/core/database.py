@@ -1,52 +1,73 @@
-from typing import Any
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator
 
 from app.core.config import Settings, get_settings
+from app.core.errors import ServiceUnavailableError
 
 
 class DatabaseManager:
     def __init__(self, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
-        self._engine: AsyncEngine | None = None
-        self._session_factory: async_sessionmaker[AsyncSession] | None = None
+        self._pool: Any | None = None
 
     @property
-    def engine(self) -> AsyncEngine:
-        if self._engine is None:
-            self._engine = create_async_engine(
-                self._settings.database_url,
-                pool_pre_ping=True,
-                pool_size=5,
-                max_overflow=5,
-            )
-            self._session_factory = async_sessionmaker(
-                self._engine,
-                expire_on_commit=False,
-            )
-        return self._engine
+    def pool(self) -> Any | None:
+        return self._pool
 
-    @property
-    def session_factory(self) -> async_sessionmaker[AsyncSession]:
-        if self._session_factory is None:
-            _ = self.engine
-        assert self._session_factory is not None
-        return self._session_factory
-
-    async def check_health(self) -> dict[str, Any]:
+    async def connect(self) -> None:
+        if self._pool is not None:
+            return
         try:
-            async with self.engine.connect() as conn:
-                result = await conn.execute(text("SELECT 1"))
-                value = result.scalar_one()
-                return {"connected": value == 1, "error": None}
-        except Exception as exc:
-            return {"connected": False, "error": type(exc).__name__}
+            import asyncpg
+        except ImportError:
+            self._pool = None
+            return
+        try:
+            self._pool = await asyncpg.create_pool(
+                dsn=self._settings.asyncpg_dsn,
+                min_size=self._settings.db_pool_min_size,
+                max_size=self._settings.db_pool_max_size,
+                command_timeout=15.0,
+            )
+        except Exception:
+            self._pool = None
 
     async def dispose(self) -> None:
-        if self._engine is not None:
-            await self._engine.dispose()
-            self._engine = None
-            self._session_factory = None
+        if self._pool is not None:
+            await self._pool.close()
+            self._pool = None
+
+    @asynccontextmanager
+    async def connection(self) -> AsyncIterator[Any]:
+        if self._pool is None:
+            await self.connect()
+        if self._pool is None:
+            raise ServiceUnavailableError("Database connection pool is unavailable")
+        async with self._pool.acquire() as conn:
+            yield conn
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[Any]:
+        async with self.connection() as conn:
+            async with conn.transaction():
+                yield conn
+
+    async def check_health(self) -> dict[str, Any]:
+        if self._pool is None:
+            await self.connect()
+        if self._pool is None:
+            return {"connected": False, "error": "PoolUnavailable"}
+        try:
+            async with self._pool.acquire() as conn:
+                value = await conn.fetchval("SELECT 1")
+                return {
+                    "connected": value == 1,
+                    "error": None,
+                    "pool_min": self._settings.db_pool_min_size,
+                    "pool_max": self._settings.db_pool_max_size,
+                }
+        except Exception as exc:
+            return {"connected": False, "error": type(exc).__name__}
 
 
 db_manager = DatabaseManager()
