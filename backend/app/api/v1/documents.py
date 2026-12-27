@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from app.core.security import RequestContext, get_request_context
 from app.schemas.common import PaginatedResponse
 from app.schemas.documents import DocumentCreate, DocumentResponse
+from app.schemas.embeddings import DocumentEmbeddingCreate, DocumentEmbeddingResponse
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -47,3 +48,38 @@ async def get_document(
     ctx: RequestContext = Depends(get_request_context),
 ) -> dict[str, Any]:
     return await request.app.state.document_service.get_document(ctx, document_id)
+
+
+@router.post(
+    "/{document_id}/embeddings",
+    response_model=DocumentEmbeddingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upsert_document_embedding(
+    document_id: UUID,
+    payload: DocumentEmbeddingCreate,
+    request: Request,
+    ctx: RequestContext = Depends(get_request_context),
+) -> dict[str, Any]:
+    return await request.app.state.embedding_service.upsert_document_embedding(
+        ctx,
+        document_id,
+        payload,
+    )
+
+
+@router.get(
+    "/{document_id}/embeddings",
+    response_model=list[DocumentEmbeddingResponse],
+)
+async def list_document_embeddings(
+    document_id: UUID,
+    request: Request,
+    ctx: RequestContext = Depends(get_request_context),
+    model_name: str | None = Query(default=None),
+) -> list[dict[str, Any]]:
+    return await request.app.state.embedding_service.list_document_embeddings(
+        ctx,
+        document_id,
+        model_name=model_name,
+    )

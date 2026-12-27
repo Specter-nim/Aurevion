@@ -253,3 +253,58 @@ uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 # 6. Al terminar, detener limpiamente el contenedor de desarrollo
 docker compose -f docker-compose.dev.yml down
 ```
+
+---
+
+## Sesión 4 — Fase 2: Grafos Recursivos (`CYCLE`), Embeddings Versionados y Búsqueda Híbrida (RRF) (27/12/2026)
+
+### 1. Inventario de Archivos Creados / Actualizados en Fase 2
+- **Higiene del repositorio:**
+  - [`.gitignore`](./.gitignore) *(agregado `*.egg-info/`)*
+- **Proveedor desacoplado de embeddings (`backend/app/providers/`):**
+  - [`backend/app/providers/embeddings.py`](./backend/app/providers/embeddings.py) *(protocolo `EmbeddingProvider`, implementación determinista L2-normalizada `DeterministicHashEmbeddingProvider` de `768` dimensiones y helper `format_pgvector`)*
+- **Schemas Pydantic v2 (`backend/app/schemas/`):**
+  - [`graph.py`](./backend/app/schemas/graph.py) *(`max_depth` `1..4`, `max_nodes` `1..500`, `direction`, `rel_types`, `risk_levels`, `as_of`)*
+  - [`embeddings.py`](./backend/app/schemas/embeddings.py) *(validación estricta `768` dimensiones, versionado `model_name`/`model_version`)*
+  - [`search.py`](./backend/app/schemas/search.py) *(FTS, Semántica con `ef_search` `40..120` e Híbrida RRF con `rrf_k` configurable)*
+- **Repositorios SQL parametrizados (`backend/app/repositories/`):**
+  - [`graph_repository.py`](./backend/app/repositories/graph_repository.py) *(`WITH RECURSIVE ... CYCLE current_id SET is_cycle USING path`, `set_config('statement_timeout', '5000ms', true)`, aislamiento por `tenant_id` en cada salto)*
+  - [`embedding_repository.py`](./backend/app/repositories/embedding_repository.py) *(upsert versionado en `docs.document_embeddings` con `$8::vector(768)`)*
+  - [`search_repository.py`](./backend/app/repositories/search_repository.py) *(FTS bilingüe `websearch_to_tsquery` + `ts_rank_cd`; búsqueda semántica `pgvector` `<=>` con `set_config('hnsw.ef_search', ..., true)` y CTE HNSW-friendly)*
+- **Servicios (`backend/app/services/`):**
+  - [`graph_service.py`](./backend/app/services/graph_service.py), [`embedding_service.py`](./backend/app/services/embedding_service.py) *(con auditoría atómica en `audit.audit_logs`)*, [`search_service.py`](./backend/app/services/search_service.py) *(incluye función pura `fuse_rrf`)*
+- **Endpoints API v1 y cableado (`backend/app/api/v1/` y `main.py`):**
+  - [`graph.py`](./backend/app/api/v1/graph.py) (`POST /api/v1/graph/traverse`, `GET /api/v1/graph/entities/{entity_id}/neighborhood`)
+  - [`documents.py`](./backend/app/api/v1/documents.py) (`POST/GET /api/v1/documents/{document_id}/embeddings`)
+  - [`search.py`](./backend/app/api/v1/search.py) (`POST /api/v1/search/fts`, `/semantic`, `/hybrid`)
+  - [`router.py`](./backend/app/api/v1/router.py) y [`backend/app/main.py`](./backend/app/main.py)
+- **Pruebas automatizadas (`tests/`):**
+  - [`tests/test_phase2_unit.py`](./tests/test_phase2_unit.py)
+  - [`tests/integration/test_postgres_phase2.py`](./tests/integration/test_postgres_phase2.py) *(ciclo cerrado `A -> B -> C -> A`, aislamiento 2 tenants, FTS ES/EN, HNSW `ef_search=80` y RRF)*
+
+### 2. Resultados de Validación Local
+- `python -m compileall -q backend tests` → **Exit code `0`** (`OK`)
+- `python -m pytest -v tests` → **`15 passed, 2 skipped in 1.39s`**
+
+### 3. Comandos Manuales de PowerShell para Integración de Fase 2
+
+```powershell
+# 1. Asegurar aurevion-dev-postgres activo
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+
+# 2. Cargar variables de .env en la sesión actual
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+    $parts = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($parts[0].Trim(), $parts[1].Trim(), 'Process')
+}
+
+# 3. Ejecutar pruebas de integración de Fase 1 + Fase 2 (grafos con ciclos + FTS + pgvector HNSW + RRF)
+$env:AUREVION_RUN_INTEGRATION_TESTS = "1"
+python -m pytest -v -m integration tests
+
+# 4. Ejecutar toda la suite completa (unitarias + integración)
+python -m pytest -v tests
+
+# 5. Al finalizar, detener limpiamente el contenedor
+docker compose -f docker-compose.dev.yml down
+```
