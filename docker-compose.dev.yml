@@ -1,0 +1,51 @@
+﻿name: aurevion-dev
+
+services:
+  aurevion-dev-postgres:
+    image: pgvector/pgvector:1.0.0-pg17-trixie
+    container_name: aurevion-dev-postgres
+    restart: "no"
+    cpus: 1.0
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    environment:
+      POSTGRES_DB: ${AUREVION_DB_NAME:-aurevion_dev}
+      POSTGRES_USER: ${AUREVION_DB_USER:-aurevion_dev}
+      POSTGRES_PASSWORD: ${AUREVION_DB_PASSWORD:?Set AUREVION_DB_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=384MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=30
+      - -c
+      - max_parallel_workers_per_gather=1
+      - -c
+      - jit=off
+    ports:
+      - "127.0.0.1:${AUREVION_DB_PORT:-5433}:5432"
+    volumes:
+      - aurevion_dev_pgdata:/var/lib/postgresql/data
+      - ./migrations:/migrations:ro
+    networks:
+      - aurevion_dev_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUREVION_DB_USER:-aurevion_dev} -d ${AUREVION_DB_NAME:-aurevion_dev}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  aurevion_dev_pgdata:
+    name: aurevion_dev_pgdata
+
+networks:
+  aurevion_dev_net:
+    name: aurevion_dev_net
+    driver: bridge

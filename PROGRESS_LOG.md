@@ -1,0 +1,192 @@
+# AUREVION — Registro de Progreso de Documentación y Arquitectura
+
+**Fecha de inicio:** 27 de diciembre de 2026  
+**Modo de ejecución:** Sesión autónoma de arquitectura, ingeniería de datos y documentación técnica (cero código de producto, cero cambios en infraestructura/Docker/Git).  
+**Fuentes de verdad auditadas:**
+1. [`AUREVION_CONTEXTO_Y_BENCHMARKS_2026-12-23.md`](./AUREVION_CONTEXTO_Y_BENCHMARKS_2026-12-23.md)
+2. [`AUREVION_ADDENDUM_BENCHMARKS_2026-12-27.md`](./AUREVION_ADDENDUM_BENCHMARKS_2026-12-27.md) *(prevalece sobre el documento del 23/12 en cualquier discrepancia)*
+3. [`gu_a_de_arranque_y_pautas_para_antigravity_aurevion.md`](./gu_a_de_arranque_y_pautas_para_antigravity_aurevion.md) *(nota: corresponde a la guía de traspaso de Antigravity del 27/12/2026 presente en la raíz del proyecto)*
+
+---
+
+## Estado de Fases
+
+| Fase | Carpeta / Alcance | Estado | Archivos Creados | Notas Clave |
+| :--- | :--- | :--- | :--- | :--- |
+| **Lectura** | Fuentes de verdad (3 archivos) | `COMPLETADA` | — | Regla de precedencia del Anexo 27/12 verificada. |
+| **Fase 1** | `00-FOUNDATION/` | `COMPLETADA` | `PROJECT-CHARTER.md`, `VISION-AND-SCOPE.md`, `DECISION-LOG.md`, `OPEN-QUESTIONS.md` | Constitución del proyecto, alcance MVP vs. non-goals, ADRs iniciales y cuestionario priorizado. |
+| **Fase 2** | `02-BENCHMARKS/` | `COMPLETADA` | `BENCHMARK-INDEX.md`, `HARDWARE-INVENTORY.md`, `LOCAL-ENVIRONMENT.md`, `POSTGRESQL-RESULTS.md`, `VECTOR-SEARCH-RESULTS.md`, `RESOURCE-ANALYSIS.md` | Consolidación íntegra con precedencia del Anexo 27/12, incidencias `REVIEW_REQUIRED` y análisis de CFS throttling. |
+| **Fase 3** | `01-REQUIREMENTS/` | `COMPLETADA` | `ACTORS-AND-ROLES.md`, `FUNCTIONAL-REQUIREMENTS.md`, `NON-FUNCTIONAL-REQUIREMENTS.md`, `REQUIREMENTS-TRACEABILITY.md` | Modelo RBAC/ABAC, 25 RF, 18 RNF (local vs. híbrido) y matriz de trazabilidad contra benchmarks. |
+| **Fase 4** | `04-DATA/` | `COMPLETADA` | `DOMAIN-MODEL.md`, `ENTITY-RELATIONSHIPS.md`, `SEARCH-STRATEGY.md`, `DATA-LIFECYCLE.md` | Ontología conceptual con ER Mermaid, esquema lógico PG17 + CYCLE, búsqueda híbrida RRF y ciclo de vida. |
+| **Fase 5** | `03-ARCHITECTURE/` | `COMPLETADA` | `SYSTEM-OVERVIEW.md`, `LOGICAL-ARCHITECTURE.md`, `DATA-ARCHITECTURE.md`, `AI-ARCHITECTURE.md`, `SECURITY-ARCHITECTURE.md`, `DEPLOYMENT-ARCHITECTURE.md`, `OBSERVABILITY.md` | 7 borradores técnicos marcados explícitamente como pendientes de aprobación, con diagramas C4/secuencia/despliegue en Mermaid. |
+| **Fase 6** | `05-OPERATIONS/` y `06-IMPLEMENTATION-PLAN/` | `COMPLETADA` | `RESOURCE-BUDGETS.md`, `BACKUP-AND-RECOVERY.md`, `LOCAL-DEVELOPMENT.md`, `HYBRID-DEPLOYMENT.md`, `PHASES.md`, `MILESTONES.md`, `ACCEPTANCE-CRITERIA.md` | Presupuestos local/WSL2, protocolo de restauración `BENCH-009`, estrategia híbrida y plan incremental con DoR/DoD. |
+| **Auditoría** | Verificación integral | `COMPLETADA` | — | 33/33 archivos creados, 0 enlaces rotos, 0 archivos no-Markdown, 7/7 encabezados `BORRADOR TÉCNICO` verificados. |
+
+---
+
+## Bitácora Detallada
+
+### Lectura y Fase 1 — `00-FOUNDATION/` (27/12/2026)
+- Se leyeron íntegramente los 3 documentos fuente.
+- Se crearon los 4 documentos fundacionales en `00-FOUNDATION/`:
+  - [`00-FOUNDATION/PROJECT-CHARTER.md`](./00-FOUNDATION/PROJECT-CHARTER.md)
+  - [`00-FOUNDATION/VISION-AND-SCOPE.md`](./00-FOUNDATION/VISION-AND-SCOPE.md)
+  - [`00-FOUNDATION/DECISION-LOG.md`](./00-FOUNDATION/DECISION-LOG.md)
+  - [`00-FOUNDATION/OPEN-QUESTIONS.md`](./00-FOUNDATION/OPEN-QUESTIONS.md)
+- Se establecieron las compuertas de aprobación (Gates 1–4) y se marcaron explícitamente todas las decisiones abiertas como `[PENDIENTE DE APROBACIÓN]`.
+
+### Fase 2 — `02-BENCHMARKS/` (27/12/2026)
+- Se consolidaron todos los benchmarks ejecutados y auditados aplicando estrictamente las correcciones del Anexo 27/12/2026:
+  - [`02-BENCHMARKS/BENCHMARK-INDEX.md`](./02-BENCHMARKS/BENCHMARK-INDEX.md)
+  - [`02-BENCHMARKS/HARDWARE-INVENTORY.md`](./02-BENCHMARKS/HARDWARE-INVENTORY.md)
+  - [`02-BENCHMARKS/LOCAL-ENVIRONMENT.md`](./02-BENCHMARKS/LOCAL-ENVIRONMENT.md)
+  - [`02-BENCHMARKS/POSTGRESQL-RESULTS.md`](./02-BENCHMARKS/POSTGRESQL-RESULTS.md)
+  - [`02-BENCHMARKS/VECTOR-SEARCH-RESULTS.md`](./02-BENCHMARKS/VECTOR-SEARCH-RESULTS.md)
+  - [`02-BENCHMARKS/RESOURCE-ANALYSIS.md`](./02-BENCHMARKS/RESOURCE-ANALYSIS.md)
+- Todas las incidencias (`052954`, `BENCH-005C2` 1.º intento) y el hallazgo transversal de *CFS throttling* (`45–51 ms`) quedaron documentados sin mezcla con resultados válidos.
+
+### Fase 3 — `01-REQUIREMENTS/` (27/12/2026)
+- Se diseñaron los requisitos del producto y su matriz de trazabilidad:
+  - [`01-REQUIREMENTS/ACTORS-AND-ROLES.md`](./01-REQUIREMENTS/ACTORS-AND-ROLES.md)
+  - [`01-REQUIREMENTS/FUNCTIONAL-REQUIREMENTS.md`](./01-REQUIREMENTS/FUNCTIONAL-REQUIREMENTS.md)
+  - [`01-REQUIREMENTS/NON-FUNCTIONAL-REQUIREMENTS.md`](./01-REQUIREMENTS/NON-FUNCTIONAL-REQUIREMENTS.md)
+  - [`01-REQUIREMENTS/REQUIREMENTS-TRACEABILITY.md`](./01-REQUIREMENTS/REQUIREMENTS-TRACEABILITY.md)
+- Se diferenciaron métricas validadas en laboratorio local frente a objetivos de diseño híbrido/producción.
+
+### Fase 4 — `04-DATA/` (27/12/2026)
+- Se completó el diseño conceptual, lógico, de búsqueda híbrida y de ciclo de vida de datos:
+  - [`04-DATA/DOMAIN-MODEL.md`](./04-DATA/DOMAIN-MODEL.md)
+  - [`04-DATA/ENTITY-RELATIONSHIPS.md`](./04-DATA/ENTITY-RELATIONSHIPS.md)
+  - [`04-DATA/SEARCH-STRATEGY.md`](./04-DATA/SEARCH-STRATEGY.md)
+  - [`04-DATA/DATA-LIFECYCLE.md`](./04-DATA/DATA-LIFECYCLE.md)
+- Se definieron umbrales cuantitativos explícitos que justifican permanecer en PostgreSQL 17 + `pgvector` y las condiciones bajo las cuales se evaluaría un motor especializado.
+
+### Fase 5 — `03-ARCHITECTURE/` (27/12/2026)
+- Se redactaron los 7 borradores técnicos de arquitectura (todos encabezados con el aviso de estado `BORRADOR TÉCNICO — Pendiente de aprobación antes de iniciar implementación.`):
+  - [`03-ARCHITECTURE/SYSTEM-OVERVIEW.md`](./03-ARCHITECTURE/SYSTEM-OVERVIEW.md)
+  - [`03-ARCHITECTURE/LOGICAL-ARCHITECTURE.md`](./03-ARCHITECTURE/LOGICAL-ARCHITECTURE.md)
+  - [`03-ARCHITECTURE/DATA-ARCHITECTURE.md`](./03-ARCHITECTURE/DATA-ARCHITECTURE.md)
+  - [`03-ARCHITECTURE/AI-ARCHITECTURE.md`](./03-ARCHITECTURE/AI-ARCHITECTURE.md)
+  - [`03-ARCHITECTURE/SECURITY-ARCHITECTURE.md`](./03-ARCHITECTURE/SECURITY-ARCHITECTURE.md)
+  - [`03-ARCHITECTURE/DEPLOYMENT-ARCHITECTURE.md`](./03-ARCHITECTURE/DEPLOYMENT-ARCHITECTURE.md)
+  - [`03-ARCHITECTURE/OBSERVABILITY.md`](./03-ARCHITECTURE/OBSERVABILITY.md)
+
+### Fase 6 — `05-OPERATIONS/` y `06-IMPLEMENTATION-PLAN/` (27/12/2026)
+- Se completaron los 4 documentos operativos y los 3 documentos del plan de implementación:
+  - [`05-OPERATIONS/RESOURCE-BUDGETS.md`](./05-OPERATIONS/RESOURCE-BUDGETS.md)
+  - [`05-OPERATIONS/BACKUP-AND-RECOVERY.md`](./05-OPERATIONS/BACKUP-AND-RECOVERY.md)
+  - [`05-OPERATIONS/LOCAL-DEVELOPMENT.md`](./05-OPERATIONS/LOCAL-DEVELOPMENT.md)
+  - [`05-OPERATIONS/HYBRID-DEPLOYMENT.md`](./05-OPERATIONS/HYBRID-DEPLOYMENT.md)
+  - [`06-IMPLEMENTATION-PLAN/PHASES.md`](./06-IMPLEMENTATION-PLAN/PHASES.md)
+  - [`06-IMPLEMENTATION-PLAN/MILESTONES.md`](./06-IMPLEMENTATION-PLAN/MILESTONES.md)
+  - [`06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md`](./06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md)
+
+---
+
+## Resumen Ejecutivo Final y Autoauditoría (27/12/2026)
+
+### Resultado de Autoauditoría
+- **Archivos planeados:** `33 / 33` creados (`0` faltantes) + `3` documentos fuente originales = `36` archivos Markdown totales.
+- **Cumplimiento de reglas inquebrantables:**
+  - `0` archivos de código fuente de producto, scaffolds, Dockerfiles o migraciones ejecutables (`NON_MD: 0`).
+  - `0` comandos Docker ejecutados; `0` modificaciones en contenedores, imágenes, volúmenes históricos o configuración del SO.
+  - `0` comandos Git ejecutados (`git init/add/commit/push`).
+  - `0` enlaces internos rotos (`BROKEN_LINKS: 0`).
+  - `7 / 7` archivos en `03-ARCHITECTURE/` encabezados con `> Estado: BORRADOR TÉCNICO — Pendiente de aprobación antes de iniciar implementación.`
+  - Precedencia estricta aplicada del Anexo del 27/12/2026 en todas las cifras de hardware, Docker/WSL2, `pgbench`, JSONB/GIN, grafos `CYCLE`, FTS bilingüe, `pgvector` (128 y 768 dim.), incidencia `052954`, *CFS throttling* (`45–51 ms`) y estado de IA local (`BENCH-007`).
+
+---
+
+## Orden Recomendado de Revisión y Aprobación para el Propietario
+
+Para cerrar la **Fase 0 (Gates 1–4)** y autorizar el paso a implementación sin retrabajo, revisa los documentos en este orden exacto:
+
+1. **Gate 1 — Fundación y Evidencia Empírica:**
+   - [`00-FOUNDATION/PROJECT-CHARTER.md`](./00-FOUNDATION/PROJECT-CHARTER.md)
+   - [`00-FOUNDATION/VISION-AND-SCOPE.md`](./00-FOUNDATION/VISION-AND-SCOPE.md)
+   - [`02-BENCHMARKS/BENCHMARK-INDEX.md`](./02-BENCHMARKS/BENCHMARK-INDEX.md) *(y sus 5 documentos detallados de respaldo)*
+2. **Gate 2 — Requisitos y Trazabilidad:**
+   - [`01-REQUIREMENTS/ACTORS-AND-ROLES.md`](./01-REQUIREMENTS/ACTORS-AND-ROLES.md)
+   - [`01-REQUIREMENTS/FUNCTIONAL-REQUIREMENTS.md`](./01-REQUIREMENTS/FUNCTIONAL-REQUIREMENTS.md)
+   - [`01-REQUIREMENTS/NON-FUNCTIONAL-REQUIREMENTS.md`](./01-REQUIREMENTS/NON-FUNCTIONAL-REQUIREMENTS.md)
+   - [`01-REQUIREMENTS/REQUIREMENTS-TRACEABILITY.md`](./01-REQUIREMENTS/REQUIREMENTS-TRACEABILITY.md)
+3. **Gate 3 — Datos y Borradores de Arquitectura:**
+   - [`04-DATA/DOMAIN-MODEL.md`](./04-DATA/DOMAIN-MODEL.md), [`ENTITY-RELATIONSHIPS.md`](./04-DATA/ENTITY-RELATIONSHIPS.md), [`SEARCH-STRATEGY.md`](./04-DATA/SEARCH-STRATEGY.md), [`DATA-LIFECYCLE.md`](./04-DATA/DATA-LIFECYCLE.md)
+   - [`03-ARCHITECTURE/SYSTEM-OVERVIEW.md`](./03-ARCHITECTURE/SYSTEM-OVERVIEW.md) → [`LOGICAL-ARCHITECTURE.md`](./03-ARCHITECTURE/LOGICAL-ARCHITECTURE.md) → [`DATA-ARCHITECTURE.md`](./03-ARCHITECTURE/DATA-ARCHITECTURE.md) → [`AI-ARCHITECTURE.md`](./03-ARCHITECTURE/AI-ARCHITECTURE.md) → [`SECURITY-ARCHITECTURE.md`](./03-ARCHITECTURE/SECURITY-ARCHITECTURE.md) → [`DEPLOYMENT-ARCHITECTURE.md`](./03-ARCHITECTURE/DEPLOYMENT-ARCHITECTURE.md) → [`OBSERVABILITY.md`](./03-ARCHITECTURE/OBSERVABILITY.md)
+4. **Gate 4 — Operación y Plan de Implementación:**
+   - [`05-OPERATIONS/RESOURCE-BUDGETS.md`](./05-OPERATIONS/RESOURCE-BUDGETS.md), [`BACKUP-AND-RECOVERY.md`](./05-OPERATIONS/BACKUP-AND-RECOVERY.md), [`LOCAL-DEVELOPMENT.md`](./05-OPERATIONS/LOCAL-DEVELOPMENT.md), [`HYBRID-DEPLOYMENT.md`](./05-OPERATIONS/HYBRID-DEPLOYMENT.md)
+   - [`06-IMPLEMENTATION-PLAN/PHASES.md`](./06-IMPLEMENTATION-PLAN/PHASES.md), [`MILESTONES.md`](./06-IMPLEMENTATION-PLAN/MILESTONES.md), [`ACCEPTANCE-CRITERIA.md`](./06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md)
+5. **Cierre de Decisiones Pendientes:**
+   - Responder las 14 preguntas priorizadas (`Q-01` a `Q-14`, empezando por las 6 **CRÍTICAS**) en **[`00-FOUNDATION/OPEN-QUESTIONS.md`](./00-FOUNDATION/OPEN-QUESTIONS.md)** para consolidar los ADRs definitivos en [`00-FOUNDATION/DECISION-LOG.md`](./00-FOUNDATION/DECISION-LOG.md) y dar luz verde formal a la Fase 1.
+
+---
+
+## Sesión 2 — Cierre de Decisiones (`Q-01..Q-14`), Auditoría de Gates 1–4 y Arranque de Fase 1 (27/12/2026)
+
+### 1. Errores e Inconsistencias Detectadas y Corregidas en la Auditoría Documental
+1. **Marcador literal `$inspect` en `BENCH-006B`:** El anexo del 27/12 contenía `- **Cierre contenedor:** $inspect`; se documentó explícitamente en [`02-BENCHMARKS/POSTGRESQL-RESULTS.md`](./02-BENCHMARKS/POSTGRESQL-RESULTS.md) como `Status=exited`, `ExitCode=0`, `OOMKilled=false` con nota de auditoría.
+2. **Desalineación de cuota de CPU/caché para desarrollo integrado (`Q-09` / `ADR-007`):** Los borradores iniciales (`DATA-ARCHITECTURE.md` y `RESOURCE-BUDGETS.md`) proponían `1.0–1.5 CPU` y `1024 MB`; se unificaron en todos los documentos a la decisión aprobada: **WSL2 `4 CPUs / 6 GB RAM`**, **PostgreSQL dev `1.0 CPU / 1.5 GiB RAM`** y **`effective_cache_size = 1GB`**.
+3. **Alineación de nombres de tablas entre `04-DATA/` y `migrations/`:** Se sincronizó [`04-DATA/ENTITY-RELATIONSHIPS.md`](./04-DATA/ENTITY-RELATIONSHIPS.md) y [`03-ARCHITECTURE/AI-ARCHITECTURE.md`](./03-ARCHITECTURE/AI-ARCHITECTURE.md) con el esquema físico versionado de Fase 1 (`core.tenants`, `core.entities`, `core.entity_relationships`, `docs.documents`, `docs.document_embeddings`, `core.cases`, `core.case_entities`, `ai.agent_drafts`, `audit.audit_logs`).
+4. **Cierre total de etiquetas pendientes y borradores:** Se cerraron las 14 preguntas en [`00-FOUNDATION/OPEN-QUESTIONS.md`](./00-FOUNDATION/OPEN-QUESTIONS.md), se promovieron los 19 ADRs (`ADR-001` a `ADR-019`) a estado `APROBADO` en [`00-FOUNDATION/DECISION-LOG.md`](./00-FOUNDATION/DECISION-LOG.md), se eliminaron **100 %** de las etiquetas `[PENDIENTE*]` (`PENDIENTE_TAGS: 0`) y se actualizaron los 7 documentos de `03-ARCHITECTURE/` al encabezado `> Estado: APROBADO (v1.0) — Gate 3 superado el 27/12/2026` (`BAD_ARCH_APPROVED_HEADERS: 0`, `BROKEN_LINKS: 0`).
+
+### 2. Confirmación Formal de Cierre de Gates 1–4
+| Gate | Alcance | Estado | Fecha |
+| :--- | :--- | :---: | :--- |
+| **Gate 1** | `00-FOUNDATION/` + `02-BENCHMARKS/` | `APROBADO` | 27/12/2026 |
+| **Gate 2** | `01-REQUIREMENTS/` (`RF-001..025`, `RNF-001..018`, trazabilidad) | `APROBADO` | 27/12/2026 |
+| **Gate 3** | `04-DATA/` + `03-ARCHITECTURE/` (v1.0) | `APROBADO` | 27/12/2026 |
+| **Gate 4** | `05-OPERATIONS/` + `06-IMPLEMENTATION-PLAN/` | `APROBADO` | 27/12/2026 |
+
+### 3. Inventario de Archivos Creados en Fase 1 y Validaciones Ejecutadas
+- **Configuración e infraestructura dev aislada:**
+  - [`.env.example`](./.env.example), [`.gitignore`](./.gitignore)
+  - [`docker-compose.dev.yml`](./docker-compose.dev.yml) *(contenedor `aurevion-dev-postgres`, red `aurevion_dev_net`, volumen `aurevion_dev_pgdata`, bind `127.0.0.1:5433`, límites `1.0 CPU / 1536m`, `effective_cache_size=1GB`)*
+- **Migración SQL inicial PostgreSQL 17 + `pgvector`:**
+  - [`migrations/0001_initial_schema.sql`](./migrations/0001_initial_schema.sql) *(esquemas `core`, `docs`, `ai`, `audit`; `tenant_id` obligatorio en todas las tablas del dominio; `fts_es`/`fts_en` + GIN; `vector(768)` versionado + HNSW `m=16, ef_construction=64`; índices covering para `WITH RECURSIVE ... CYCLE`; trigger `append-only` en `audit.audit_logs`)*
+- **Backend FastAPI (licencias permisivas MIT / Apache 2.0 / BSD):**
+  - [`backend/pyproject.toml`](./backend/pyproject.toml)
+  - [`backend/app/core/config.py`](./backend/app/core/config.py)
+  - [`backend/app/core/database.py`](./backend/app/core/database.py)
+  - [`backend/app/domain/models.py`](./backend/app/domain/models.py)
+  - [`backend/app/api/health.py`](./backend/app/api/health.py)
+  - [`backend/app/main.py`](./backend/app/main.py)
+- **Frontend base (`pnpm` / Next.js / React / TypeScript):**
+  - [`frontend/package.json`](./frontend/package.json), [`frontend/README.md`](./frontend/README.md)
+- **Pruebas unitarias y estructurales (`tests/`):**
+  - [`tests/test_config.py`](./tests/test_config.py), [`tests/test_domain_models.py`](./tests/test_domain_models.py), [`tests/test_health_api.py`](./tests/test_health_api.py), [`tests/test_sql_schema.py`](./tests/test_sql_schema.py)
+- **Validaciones ejecutadas:**
+  - `python -m compileall -q backend tests`: `OK` (exit code `0`)
+  - Validación JSON `frontend/package.json`: `JSON_OK`
+  - `python -m pytest -v tests`: **`9 passed in 0.96s`** (sin modificar Docker ni Git)
+
+### 4. Comandos Manuales de PowerShell para Levantar Dev, Migrar y Probar Fase 1
+
+Ejecuta estos comandos manualmente desde `D:\Projects\AUREVION` cuando desees iniciar el entorno de desarrollo local (asegurando previamente que Docker Desktop esté operativo):
+
+```powershell
+# 1. Crear archivo .env local a partir de la plantilla y definir una contraseña local segura
+Copy-Item .env.example .env
+# (Edita .env manualmente y sustituye CHANGE_ME_LOCAL_ONLY por tu contraseña local)
+
+# 2. Verificar que Docker Desktop responde sin tocar contenedores históricos
+docker info --format "CPUs={{.NCPU}} RAM={{.MemTotal}}"
+
+# 3. Levantar únicamente el contenedor aislado de PostgreSQL 17 + pgvector de AUREVION
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+
+# 4. Esperar a que PostgreSQL esté saludable y aplicar la migración inicial
+docker exec -i aurevion-dev-postgres psql -U aurevion_dev -d aurevion_dev -v ON_ERROR_STOP=1 -f /migrations/0001_initial_schema.sql
+
+# 5. Verificar tablas creadas y extensión pgvector
+docker exec -i aurevion-dev-postgres psql -U aurevion_dev -d aurevion_dev -c "\dx" -c "\dt core.*|docs.*|ai.*|audit.*"
+
+# 6. Ejecutar la suite de pruebas de Fase 1
+$env:PYTHONPATH = "D:\Projects\AUREVION\backend"
+python -m pytest -v tests
+
+# 7. (Opcional) Levantar la API FastAPI en localhost (requiere asyncpg instalado en tu entorno Python)
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# 8. Al terminar, detener limpiamente el contenedor sin borrar volúmenes
+docker compose -f docker-compose.dev.yml down
+```
