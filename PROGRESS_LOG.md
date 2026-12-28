@@ -479,3 +479,89 @@ docker exec -i aurevion-dev-postgres psql -U aurevion_dev -d aurevion_dev -c "SE
 # 6. Al terminar, detener limpiamente el contenedor
 docker compose -f docker-compose.dev.yml down
 ```
+
+---
+
+## Sesión 8 — Fase 6: Certificación de Arquitectura, Empaquetado Híbrido y Validación RLS No-Superusuario (28/12/2026)
+
+### 1. Hallazgos Críticos Auditados y Corregidos
+1. **Separación `POSTGRES_USER` vs. `aurevion_app` (`NOBYPASSRLS`):** En `deploy/docker-compose.hybrid.yml` el usuario `POSTGRES_USER` coincidía con `AUREVION_DB_USER` (`aurevion_app`), lo cual lo habría creado como superusuario (evadiendo RLS). Se separaron estrictamente:
+   - Bootstrap/migraciones: `POSTGRES_USER=${AUREVION_DB_ADMIN_USER:-aurevion_admin}` + `AUREVION_DB_ADMIN_PASSWORD`.
+   - Aplicación backend: `AUREVION_DB_USER=aurevion_app` + `AUREVION_APP_DB_PASSWORD`.
+   - Nuevo script idempotente [`deploy/init-app-role.sh`](./deploy/init-app-role.sh) (LF verificado) montado en `/docker-entrypoint-initdb.d/03_init_app_role.sh` tras `01_initial_schema.sql` y `02_auth_and_rls.sql`, asignando `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'app_password'` sin secretos hardcodeados.
+2. **Sincronización de dependencias en `deploy/Dockerfile.backend`:** Se actualizó el stage `builder` para extraer e instalar las dependencias directamente desde `backend/pyproject.toml` usando `tomllib` (garantizando `PyJWT`, `asyncpg`, `httpx`, `fastapi`, `uvicorn`, `pydantic`) manteniendo usuario no-root `aurevion` y `HEALTHCHECK`.
+3. **Variables de seguridad en `deploy/docker-compose.hybrid.yml` y bloqueo de placeholders en `config.py`:** Se añadieron `AUREVION_AUTH_MODE: jwt`, `AUREVION_ALLOW_DEV_HEADERS: "false"` y `AUREVION_JWT_SECRET: ${AUREVION_JWT_SECRET:?...}`. En [`backend/app/core/config.py`](./backend/app/core/config.py) se bloquean secretos placeholder (`REPLACE_WITH_`, `CHANGE_ME_`) cuando `AUREVION_ENV=production`.
+4. **Alineación Nginx (`deploy/nginx.conf.example`):** `client_max_body_size 1m` alineado con `max_request_body_bytes` (1 MiB) del backend y `proxy_hide_header` en `/api/` y `/health` para evitar cabeceras de seguridad duplicadas.
+5. **Verificación de `login`/`refresh`/`logout` bajo `FORCE ROW LEVEL SECURITY`:** Se confirmó que `AuthService` fija `set_config('app.current_tenant_id', str(tenant_id), true)` dentro de cada transacción antes de consultar `core.users` o `core.refresh_tokens`, permitiendo operar directamente como `aurevion_app` sin debilitar el aislamiento cross-tenant.
+6. **Prueba E2E no-superusuario:** Se creó [`tests/integration/test_postgres_phase6_e2e.py`](./tests/integration/test_postgres_phase6_e2e.py) validando `pg_roles` (`rolsuper=false`, `rolbypassrls=false`), flujo completo E2E (`login` → `me` → entidades/ciclo/caso/documento/embedding 768d → `graph/traverse` → `search/hybrid` → `agents/kyc/investigate` → `approve` HITL → `audit-logs` → `refresh` → `logout` → rechazo post-logout), aislamiento de 2.º tenant y bloqueo de `UPDATE`/`DELETE` en `audit.audit_logs`.
+
+### 2. Resultados Exactos de Validaciones Ejecutadas
+- `deploy/init-app-role.sh` (verificación LF): **`LF_OK`**
+- `docker compose -f deploy/docker-compose.hybrid.yml --env-file deploy/.env.hybrid.example config --quiet` → **`HYBRID_COMPOSE_EXIT=0`**
+- `python -m compileall -q backend tests` → **Exit code `0`**
+- `python -m pytest -v tests` → **`26 passed, 5 skipped in 6.19s`**
+- `pnpm typecheck` (`tsc --noEmit`) → **Exit code `0`** (`0` errores)
+- `pnpm build` (`next build` standalone) → **Exit code `0`** (`✓ Compiled successfully in 3.5s`, `11/11` páginas estáticas)
+- **Estado Docker Desktop durante esta sesión:** Apagado (`open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`). No se crearon ni quedaron recursos temporales `aurevion_verify_*` activos; no se simuló ninguna salida Docker.
+- **Documentación actualizada:** [`06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md`](./06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md) y [`06-IMPLEMENTATION-PLAN/MILESTONES.md`](./06-IMPLEMENTATION-PLAN/MILESTONES.md).
+
+### 3. Comandos Exactos de PowerShell para Verificación Real en Docker (`aurevion_verify_`)
+
+Una vez iniciado **Docker Desktop**, ejecuta este bloque desde `D:\Projects\AUREVION` (limpia automáticamente todos los recursos `aurevion_verify_*` en `finally` sin tocar `aurevion_dev_pgdata` ni contenedores históricos):
+
+```powershell
+$ErrorActionPreference = "Stop"
+$adminPass = "VerifyAdminPass_2026_Temp!"
+$appPass = "VerifyAppPass_2026_Temp!"
+$jwtSecret = "verify-phase6-e2e-jwt-secret-key-with-32-plus-chars"
+
+try {
+    docker network create aurevion_verify_net | Out-Null
+
+    docker run -d --name aurevion_verify_pg `
+        --network aurevion_verify_net `
+        --cpus 1.0 --memory 1536m --memory-swap 1536m `
+        -p 127.0.0.1:5439:5432 `
+        -e POSTGRES_DB=aurevion_verify `
+        -e POSTGRES_USER=aurevion_admin `
+        -e POSTGRES_PASSWORD=$adminPass `
+        -e AUREVION_APP_DB_PASSWORD=$appPass `
+        -v "${PWD}\migrations\0001_initial_schema.sql:/docker-entrypoint-initdb.d/01_initial_schema.sql:ro" `
+        -v "${PWD}\migrations\0002_auth_and_rls.sql:/docker-entrypoint-initdb.d/02_auth_and_rls.sql:ro" `
+        -v "${PWD}\deploy\init-app-role.sh:/docker-entrypoint-initdb.d/03_init_app_role.sh:ro" `
+        pgvector/pgvector:1.0.0-pg17-trixie | Out-Null
+
+    for ($i = 0; $i -lt 30; $i++) {
+        docker exec aurevion_verify_pg pg_isready -U aurevion_admin -d aurevion_verify 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { break }
+        Start-Sleep -Seconds 1
+    }
+
+    # Verificar idempotencia re-aplicando 0002_auth_and_rls.sql y revisar rol aurevion_app
+    docker exec -i aurevion_verify_pg psql -U aurevion_admin -d aurevion_verify -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/02_auth_and_rls.sql
+    docker exec -i aurevion_verify_pg psql -U aurevion_admin -d aurevion_verify -c "SELECT rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname IN ('aurevion_admin','aurevion_app');"
+
+    # Ejecutar E2E real conectando directamente como aurevion_app (NOBYPASSRLS)
+    $env:PYTHONPATH = "D:\Projects\AUREVION\backend"
+    $env:AUREVION_VERIFY_ADMIN_DSN = "postgresql://aurevion_admin:$adminPass@127.0.0.1:5439/aurevion_verify"
+    $env:AUREVION_VERIFY_APP_DSN = "postgresql://aurevion_app:$appPass@127.0.0.1:5439/aurevion_verify"
+    $env:AUREVION_VERIFY_JWT_SECRET = $jwtSecret
+    python -m pytest -v tests/integration/test_postgres_phase6_e2e.py
+
+    # Validar builds multi-stage de backend y frontend
+    docker build -f deploy/Dockerfile.backend -t aurevion-backend:verify .
+    docker build -f deploy/Dockerfile.frontend -t aurevion-frontend:verify .
+}
+finally {
+    docker rm -f aurevion_verify_pg 2>$null | Out-Null
+    docker network rm aurevion_verify_net 2>$null | Out-Null
+    docker rmi aurevion-backend:verify aurevion-frontend:verify 2>$null | Out-Null
+    docker ps -a --filter "name=aurevion_verify_"
+}
+```
+
+### 4. Siguientes Pasos Recomendados para el Propietario
+1. Ejecutar el bloque anterior con Docker Desktop encendido para cerrar la certificación en vivo de `aurevion_app` + builds multi-stage.
+2. Realizar commit manual de Fase 6 en Git cuando estés conforme.
+3. *(Opcional)* Verificar/limpiar cualquier tenant residual previo en `aurevion_dev` (`SELECT slug, name FROM core.tenants;`).
+4. Arrancar **`BENCH-008`** instalando **Ollama** sobre la `RTX 5070` (`12 227 MiB` total / ~`9 319 MiB` libres, respetando el techo ≤ `8 GiB` VRAM y política `70 % / 75 %` del host) para validar inferencia local con `OllamaLLMProvider`.

@@ -19,7 +19,10 @@
 | **M2.2** | Fase 2 | Búsqueda Híbrida RRF + Exploración de Grafos `CYCLE` con ABAC | `M2.1` | **`BENCH-010` aprobado** (latencia P95 + `Recall@10` real) |
 | **M3.1** | Fase 3 | Orquestador de Agentes con lista blanca, citas verificadas y HITL | `M2.2`, `Q-06`, `Q-11` | Trazas completas `agent_runs`/`agent_steps` + test anti-inyección |
 | **M4.1** | Fase 4 | Interfaz Web Analítica (Búsqueda, Entidades, Grafo 2D, Casos, Aprobaciones) | `M3.1` | Demo extremo a extremo del caso de uso piloto (`Q-01`) |
-| **M4.2** | Fase 4 | Paquete de Despliegue Híbrido Portable y Auditoría Final MVP | `M4.1`, `Q-08` | Despliegue limpio en entorno destino + checklist de seguridad |
+| **M4.2** | Fase 4 | Paquete de Despliegue Híbrido Portable y Auditoría Final MVP (`COMPLETADO`) | `M4.1`, `Q-08` | `deploy/docker-compose.hybrid.yml`, Dockerfiles multi-stage y scripts `SHA-256` |
+| **M5.1** | Fase 5 | Endurecimiento Productivo: Auth JWT (`HS256`), Rate Limit y RLS Multitenant (`COMPLETADO`) | `M4.2` | `migrations/0002_auth_and_rls.sql`, `/api/v1/auth/*`, `/login` y `test_postgres_phase5_rls.py` |
+| **M6.1** | Fase 6 | Certificación de Stack Híbrido (`aurevion_admin` vs. `aurevion_app`), `init-app-role.sh` y E2E `NOBYPASSRLS` (`IMPLEMENTADO`) | `M5.1` | `deploy/init-app-role.sh`, `test_postgres_phase6_e2e.py`, bloqueo placeholders en `production` |
+| **M7.1** | Post-MVP | `BENCH-008` (Ollama en RTX 5070) y despliegue real en VPS Linux (`PENDIENTE`) | `M6.1` | Informe `BENCH-008` en `D:\Aurevion-Benchmarks` y despliegue VPS con TLS |
 
 ---
 

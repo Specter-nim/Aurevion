@@ -6,7 +6,8 @@ COPY backend/app /build/app
 
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir fastapi uvicorn[standard] pydantic asyncpg httpx
+    && python -c "import tomllib; deps = tomllib.load(open('/build/pyproject.toml', 'rb'))['project']['dependencies']; open('/build/requirements.txt', 'w').write('\n'.join(deps) + '\n')" \
+    && /opt/venv/bin/pip install --no-cache-dir -r /build/requirements.txt
 
 FROM python:3.13-slim AS runtime
 

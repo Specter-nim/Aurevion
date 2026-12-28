@@ -9,8 +9,9 @@ services:
     memswap_limit: 4g
     environment:
       POSTGRES_DB: ${AUREVION_DB_NAME:?Set AUREVION_DB_NAME}
-      POSTGRES_USER: ${AUREVION_DB_USER:?Set AUREVION_DB_USER}
-      POSTGRES_PASSWORD: ${AUREVION_DB_PASSWORD:?Set AUREVION_DB_PASSWORD}
+      POSTGRES_USER: ${AUREVION_DB_ADMIN_USER:-aurevion_admin}
+      POSTGRES_PASSWORD: ${AUREVION_DB_ADMIN_PASSWORD:?Set AUREVION_DB_ADMIN_PASSWORD}
+      AUREVION_APP_DB_PASSWORD: ${AUREVION_APP_DB_PASSWORD:?Set AUREVION_APP_DB_PASSWORD}
     command:
       - postgres
       - -c
@@ -27,11 +28,13 @@ services:
       - wal_level=replica
     volumes:
       - aurevion_hybrid_pgdata:/var/lib/postgresql/data
-      - ../migrations:/migrations:ro
+      - ../migrations/0001_initial_schema.sql:/docker-entrypoint-initdb.d/01_initial_schema.sql:ro
+      - ../migrations/0002_auth_and_rls.sql:/docker-entrypoint-initdb.d/02_auth_and_rls.sql:ro
+      - ./init-app-role.sh:/docker-entrypoint-initdb.d/03_init_app_role.sh:ro
     networks:
       - aurevion_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${AUREVION_DB_USER} -d ${AUREVION_DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U ${AUREVION_DB_ADMIN_USER:-aurevion_admin} -d ${AUREVION_DB_NAME}"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -49,9 +52,14 @@ services:
         condition: service_healthy
     environment:
       AUREVION_ENV: production
-      AUREVION_DATABASE_URL: postgresql://${AUREVION_DB_USER}:${AUREVION_DB_PASSWORD}@postgres:5432/${AUREVION_DB_NAME}
-      AUREVION_CORS_ORIGINS: ${AUREVION_CORS_ORIGINS:?Set AUREVION_CORS_ORIGINS}
+      AUREVION_AUTH_MODE: jwt
+      AUREVION_ALLOW_DEV_HEADERS: "false"
       AUREVION_ALLOW_LOCAL_DEV_AUTH_FALLBACK: "false"
+      AUREVION_JWT_SECRET: ${AUREVION_JWT_SECRET:?Set AUREVION_JWT_SECRET}
+      AUREVION_JWT_ISSUER: ${AUREVION_JWT_ISSUER:-aurevion-api}
+      AUREVION_JWT_AUDIENCE: ${AUREVION_JWT_AUDIENCE:-aurevion-clients}
+      AUREVION_DATABASE_URL: postgresql://${AUREVION_DB_USER:-aurevion_app}:${AUREVION_APP_DB_PASSWORD:?Set AUREVION_APP_DB_PASSWORD}@postgres:5432/${AUREVION_DB_NAME:?Set AUREVION_DB_NAME}
+      AUREVION_CORS_ORIGINS: ${AUREVION_CORS_ORIGINS:?Set AUREVION_CORS_ORIGINS}
       AUREVION_LLM_PROVIDER: ${AUREVION_LLM_PROVIDER:-deterministic}
       AUREVION_ALLOW_EXTERNAL_AI_API: ${AUREVION_ALLOW_EXTERNAL_AI_API:-false}
     networks:

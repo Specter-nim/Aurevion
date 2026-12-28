@@ -42,11 +42,16 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def validate_security_invariants(self) -> "Settings":
+        placeholder_markers = ("REPLACE_WITH_", "CHANGE_ME_")
         if self.env == "production":
             if self.allow_dev_headers or self.allow_local_dev_auth_fallback:
                 raise ValueError("Dev headers and local auth fallback are forbidden in production")
             if len(self.jwt_secret) < 32:
                 raise ValueError("AUREVION_JWT_SECRET must be at least 32 characters in production")
+            if any(marker in self.jwt_secret for marker in placeholder_markers):
+                raise ValueError("Placeholder AUREVION_JWT_SECRET is forbidden in production")
+            if any(marker in self.database_url for marker in placeholder_markers):
+                raise ValueError("Placeholder AUREVION_DATABASE_URL is forbidden in production")
         elif self.jwt_secret and len(self.jwt_secret) < 32:
             raise ValueError("AUREVION_JWT_SECRET must be at least 32 characters when set")
         return self

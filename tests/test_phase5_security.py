@@ -214,6 +214,22 @@ def test_production_blocks_dev_headers_and_short_secret() -> None:
             allow_local_dev_auth_fallback=False,
             jwt_secret="too-short",
         )
+    with pytest.raises(ValidationError):
+        Settings(
+            env="production",
+            allow_dev_headers=False,
+            allow_local_dev_auth_fallback=False,
+            jwt_secret="REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS_SECRET",
+            database_url="postgresql://aurevion_app:RealStrongPass123!@postgres:5432/aurevion_prod",
+        )
+    with pytest.raises(ValidationError):
+        Settings(
+            env="production",
+            allow_dev_headers=False,
+            allow_local_dev_auth_fallback=False,
+            jwt_secret=TEST_SECRET,
+            database_url="postgresql://aurevion_app:CHANGE_ME_LOCAL_ONLY@postgres:5432/aurevion_prod",
+        )
 
 
 def test_login_rate_limit_json_depth_and_security_headers() -> None:

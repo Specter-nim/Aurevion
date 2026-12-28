@@ -36,3 +36,14 @@ Ninguna fase se declara terminada hasta verificar **todos** los siguientes punto
 | **Salida Fase 2 → Fase 3** | Benchmark integrado **`BENCH-010`** (dataset piloto bilingüe + embeddings reales `768` dim. + grafos con ciclos + filtros ABAC) | FTS P95 ≤ `50 ms`, Vector P95 ≤ `100 ms`, Híbrida RRF P95 ≤ `250 ms`, Grafo 4 saltos P95 ≤ `100 ms`, `Recall@10` ≥ umbral aprobado (`Q-04`), host ≤ `70 %`. |
 | **Salida Fase 3 → Fase 4** | Suite adversaria de **Prompt Injection** + verificación de citas + prueba de *circuit breaker* de costes | `0` ejecuciones de herramientas fuera de lista blanca, `0` fugas de documentos `restricted`, `100 %` de citas correspondientes a IDs reales y bloqueo exacto al tope de presupuesto. |
 | **Salida Fase 4 → Piloto / Híbrido** | Prueba extremo a extremo del caso de uso piloto (`Q-01`) + despliegue limpio reproducible | Flujo completo Ingestión → Ontología → Búsqueda → Grafo → Agente HITL → Exportación auditada funcionando en entorno limpio. |
+
+---
+
+## 4. Estado de Certificación de Arquitectura (Fases 0–6 al 28/12/2026)
+
+| Dimensión / Compuerta | Estado | Evidencia / Pendiente |
+| :--- | :---: | :--- |
+| **Fases 0–5 (Core, Grafos `CYCLE`, Híbrida RRF, Agentes HITL, UI Next.js, JWT + RLS)** | `CERTIFICADO (LOCAL)` | Suite unitaria + integración real PostgreSQL 17 + `pgvector 1.0.0`, `pnpm typecheck`, `pnpm build` standalone y respaldo `SHA-256` (`VERIFY_OK`). |
+| **Fase 6 — Separación `aurevion_admin` vs. `aurevion_app` (`NOBYPASSRLS`) y bloqueo de placeholders** | `CERTIFICADO (ESTÁTICO)` | Verificado en `deploy/docker-compose.hybrid.yml`, `deploy/init-app-role.sh`, `config.py` y `pytest`. Ejecución en contenedor temporal `aurevion_verify_pg` y builds Docker sujeta a Docker Desktop activo. |
+| **`BENCH-008` — Inferencia Local GPU (`RTX 5070` + Ollama)** | `PENDIENTE` | Diferido intencionalmente tras cierre de Fase 6 (GPU sana: `12 227 MiB` total / `9 319 MiB` libres, driver `621.47`, Ollama aún no instalado). |
+| **Despliegue Productivo en VPS Linux + TLS real + `BENCH-009` restore** | `PENDIENTE` | Listo para aprovisionamiento en VPS Linux con `deploy/docker-compose.hybrid.yml` y `deploy/nginx.conf.example`. |
