@@ -27,7 +27,7 @@ class RelationshipService:
         require_write_access(ctx)
         if payload.source_entity_id == payload.target_entity_id:
             raise BadRequestError("Self-loop relationships are not allowed")
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             valid_entities = await self._rel_repo.entities_exist_for_tenant(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -81,7 +81,7 @@ class RelationshipService:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             return await self._rel_repo.list_relationships(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -99,7 +99,7 @@ class RelationshipService:
         relationship_id: UUID,
     ) -> dict[str, Any]:
         require_write_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             deleted = await self._rel_repo.soft_delete(
                 conn,
                 tenant_id=ctx.tenant_id,

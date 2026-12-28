@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.database import DatabaseManager
 from app.main import create_app
+from tests.integration._cleanup import cleanup_test_tenants
 
 
 pytestmark = [
@@ -55,16 +56,7 @@ def test_phase2_postgres_cyclic_graph_and_hybrid_search() -> None:
             await conn.close()
 
     async def cleanup(ids: list[UUID]) -> None:
-        conn = await asyncpg.connect(settings.asyncpg_dsn)
-        try:
-            await conn.execute("DELETE FROM core.case_entities WHERE tenant_id = ANY($1::uuid[])", ids)
-            await conn.execute("DELETE FROM core.entity_relationships WHERE tenant_id = ANY($1::uuid[])", ids)
-            await conn.execute("DELETE FROM core.cases WHERE tenant_id = ANY($1::uuid[])", ids)
-            await conn.execute("DELETE FROM docs.document_embeddings WHERE tenant_id = ANY($1::uuid[])", ids)
-            await conn.execute("DELETE FROM docs.documents WHERE tenant_id = ANY($1::uuid[])", ids)
-            await conn.execute("DELETE FROM core.entities WHERE tenant_id = ANY($1::uuid[])", ids)
-        finally:
-            await conn.close()
+        await cleanup_test_tenants(settings.asyncpg_dsn, ids)
 
     tenant_a, tenant_b = asyncio.run(create_tenants())
     try:

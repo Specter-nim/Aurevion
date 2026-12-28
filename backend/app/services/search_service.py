@@ -92,7 +92,7 @@ class SearchService:
         self._provider = provider or DeterministicHashEmbeddingProvider()
 
     async def search_fts(self, ctx: RequestContext, payload: FtsSearchRequest) -> dict[str, Any]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             raw_items = await self._search_repo.search_fts(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -131,7 +131,7 @@ class SearchService:
             if payload.query_vector is not None
             else await self._provider.embed_text(payload.query or "")
         )
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             raw_items = await self._search_repo.search_semantic(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -178,7 +178,7 @@ class SearchService:
             else await self._provider.embed_text(payload.query)
         )
         candidate_limit = min(max(payload.limit * 3, 20), 150)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             fts_items = await self._search_repo.search_fts(
                 conn,
                 tenant_id=ctx.tenant_id,

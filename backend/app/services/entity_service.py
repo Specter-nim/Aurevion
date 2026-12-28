@@ -30,7 +30,7 @@ class EntityService:
     async def create_entity(self, ctx: RequestContext, payload: EntityCreate) -> dict[str, Any]:
         require_write_access(ctx)
         try:
-            async with self._db.transaction() as conn:
+            async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
                 created = await self._entity_repo.create(
                     conn,
                     tenant_id=ctx.tenant_id,
@@ -62,7 +62,7 @@ class EntityService:
             raise
 
     async def get_entity(self, ctx: RequestContext, entity_id: UUID) -> dict[str, Any]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             entity = await self._entity_repo.get_by_id(conn, tenant_id=ctx.tenant_id, entity_id=entity_id)
         if entity is None:
             raise NotFoundError("Entity not found")
@@ -79,7 +79,7 @@ class EntityService:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             return await self._entity_repo.list_entities(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -99,7 +99,7 @@ class EntityService:
     ) -> dict[str, Any]:
         require_write_access(ctx)
         updates = payload.model_dump(exclude_unset=True)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             updated = await self._entity_repo.update(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -124,7 +124,7 @@ class EntityService:
 
     async def delete_entity(self, ctx: RequestContext, entity_id: UUID) -> dict[str, Any]:
         require_write_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             deleted = await self._entity_repo.soft_delete(
                 conn,
                 tenant_id=ctx.tenant_id,

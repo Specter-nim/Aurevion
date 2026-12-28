@@ -21,6 +21,11 @@ class BadRequestError(AppError):
     error_code = "bad_request"
 
 
+class UnauthorizedError(AppError):
+    status_code = 401
+    error_code = "unauthorized"
+
+
 class ForbiddenError(AppError):
     status_code = 403
     error_code = "forbidden"
@@ -34,6 +39,11 @@ class NotFoundError(AppError):
 class ConflictError(AppError):
     status_code = 409
     error_code = "conflict"
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+    error_code = "rate_limited"
 
 
 class ServiceUnavailableError(AppError):

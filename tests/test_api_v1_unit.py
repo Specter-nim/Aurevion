@@ -30,11 +30,11 @@ class InMemoryDB:
         return {"connected": self.connected, "error": None if self.connected else "PoolUnavailable"}
 
     @asynccontextmanager
-    async def connection(self) -> AsyncIterator[object]:
+    async def connection(self, tenant_id: UUID | None = None) -> AsyncIterator[object]:
         yield object()
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[object]:
+    async def transaction(self, tenant_id: UUID | None = None) -> AsyncIterator[object]:
         yield object()
 
 

@@ -8,10 +8,12 @@ import type {
   GraphTraverseResponse,
   HealthDbResponse,
   KycInvestigateResponse,
+  MeResponse,
   PaginatedResponse,
   RelationshipItem,
   SearchResponse,
   SessionConfig,
+  TokenResponse,
 } from "./types";
 
 const API_BASE = (
@@ -51,9 +53,13 @@ async function request<T>(
     "Content-Type": "application/json",
   };
   if (options.session) {
-    headers["X-Tenant-Id"] = options.session.tenantId;
-    headers["X-Actor-Id"] = options.session.actorId;
-    headers["X-Actor-Role"] = options.session.actorRole;
+    if (options.session.authMode === "jwt" && options.session.accessToken) {
+      headers["Authorization"] = `Bearer ${options.session.accessToken}`;
+    } else {
+      headers["X-Tenant-Id"] = options.session.tenantId;
+      headers["X-Actor-Id"] = options.session.actorId;
+      headers["X-Actor-Role"] = options.session.actorRole;
+    }
   }
 
   let response: Response;
@@ -85,6 +91,30 @@ export const api = {
 
   healthDb(): Promise<HealthDbResponse> {
     return request<HealthDbResponse>("/health/db");
+  },
+
+  login(body: {
+    tenant_id: string;
+    email: string;
+    password: string;
+  }): Promise<TokenResponse> {
+    return request<TokenResponse>("/api/v1/auth/login", { method: "POST", body });
+  },
+
+  refresh(body: { tenant_id: string; refresh_token: string }): Promise<TokenResponse> {
+    return request<TokenResponse>("/api/v1/auth/refresh", { method: "POST", body });
+  },
+
+  logout(session: SessionConfig, refreshToken: string): Promise<{ revoked: boolean }> {
+    return request("/api/v1/auth/logout", {
+      method: "POST",
+      session,
+      body: { refresh_token: refreshToken },
+    });
+  },
+
+  me(session: SessionConfig): Promise<MeResponse> {
+    return request<MeResponse>("/api/v1/auth/me", { session });
   },
 
   listEntities(

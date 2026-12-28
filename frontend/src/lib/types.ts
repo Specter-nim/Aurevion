@@ -1,14 +1,46 @@
 export type ActorRole =
+  | "admin"
   | "system_admin"
   | "data_steward"
+  | "analyst_lead"
   | "analyst"
   | "reviewer"
+  | "viewer"
   | "auditor_viewer";
+
+export type AuthMode = "jwt" | "dev_headers";
 
 export interface SessionConfig {
   tenantId: string;
   actorId: string;
   actorRole: ActorRole;
+  authMode: AuthMode;
+  accessToken?: string;
+  refreshToken?: string;
+  email?: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  user: {
+    id: string;
+    tenant_id: string;
+    email: string;
+    role: ActorRole;
+    is_active: boolean;
+    created_at: string;
+  };
+}
+
+export interface MeResponse {
+  actor_id: string;
+  tenant_id: string;
+  role: ActorRole;
+  email: string | null;
+  auth_method: string;
 }
 
 export interface PaginatedResponse<T> {

@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
+from uuid import UUID
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ServiceUnavailableError
@@ -38,18 +39,35 @@ class DatabaseManager:
             self._pool = None
 
     @asynccontextmanager
-    async def connection(self) -> AsyncIterator[Any]:
+    async def connection(self, tenant_id: UUID | None = None) -> AsyncIterator[Any]:
         if self._pool is None:
             await self.connect()
         if self._pool is None:
             raise ServiceUnavailableError("Database connection pool is unavailable")
         async with self._pool.acquire() as conn:
-            yield conn
+            if tenant_id is not None:
+                async with conn.transaction():
+                    await conn.execute(
+                        "SELECT set_config('app.current_tenant_id', $1, true)",
+                        str(tenant_id),
+                    )
+                    yield conn
+            else:
+                yield conn
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[Any]:
-        async with self.connection() as conn:
+    async def transaction(self, tenant_id: UUID | None = None) -> AsyncIterator[Any]:
+        if self._pool is None:
+            await self.connect()
+        if self._pool is None:
+            raise ServiceUnavailableError("Database connection pool is unavailable")
+        async with self._pool.acquire() as conn:
             async with conn.transaction():
+                if tenant_id is not None:
+                    await conn.execute(
+                        "SELECT set_config('app.current_tenant_id', $1, true)",
+                        str(tenant_id),
+                    )
                 yield conn
 
     async def check_health(self) -> dict[str, Any]:

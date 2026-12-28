@@ -40,7 +40,7 @@ class AgentDraftService:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             return await self._draft_repo.list_drafts(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -53,7 +53,7 @@ class AgentDraftService:
             )
 
     async def get_draft(self, ctx: RequestContext, draft_id: UUID) -> dict[str, Any]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             draft = await self._draft_repo.get_by_id(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -70,7 +70,7 @@ class AgentDraftService:
         payload: DraftApproveRequest,
     ) -> dict[str, Any]:
         require_approval_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             existing = await self._draft_repo.get_by_id(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -125,7 +125,7 @@ class AgentDraftService:
         payload: DraftRejectRequest,
     ) -> dict[str, Any]:
         require_approval_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             existing = await self._draft_repo.get_by_id(
                 conn,
                 tenant_id=ctx.tenant_id,

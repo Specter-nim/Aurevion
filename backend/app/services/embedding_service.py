@@ -36,7 +36,7 @@ class EmbeddingService:
         payload: DocumentEmbeddingCreate,
     ) -> dict[str, Any]:
         require_write_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             doc = await self._document_repo.get_by_id(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -93,7 +93,7 @@ class EmbeddingService:
         *,
         model_name: str | None = None,
     ) -> list[dict[str, Any]]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             doc = await self._document_repo.get_by_id(
                 conn,
                 tenant_id=ctx.tenant_id,

@@ -23,7 +23,7 @@ class GraphService:
         payload: GraphTraverseRequest,
     ) -> dict[str, Any]:
         started = time.perf_counter()
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             root = await self._graph_repo.root_exists(
                 conn,
                 tenant_id=ctx.tenant_id,

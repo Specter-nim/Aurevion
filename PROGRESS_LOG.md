@@ -424,3 +424,58 @@ pnpm dev
 # Al terminar — 5) Detener el contenedor dev limpiamente
 docker compose -f docker-compose.dev.yml down
 ```
+
+---
+
+## Sesión 7 — Fase 5: Endurecimiento Productivo, Autenticación JWT y Row-Level Security (RLS) (27/12/2026)
+
+### 1. Inventario de Archivos Creados / Actualizados en Fase 5
+- **Migración SQL idempotente (`migrations/`):**
+  - [`migrations/0002_auth_and_rls.sql`](./migrations/0002_auth_and_rls.sql): tablas `core.users` y `core.refresh_tokens`, rol de mínimo privilegio `aurevion_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`, solo `SELECT, INSERT` en `audit.audit_logs`), y **`ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`** en las 10 tablas con `tenant_id` (`core.entities`, `core.entity_relationships`, `core.cases`, `core.case_entities`, `docs.documents`, `docs.document_embeddings`, `ai.agent_drafts`, `audit.audit_logs`, `core.users`, `core.refresh_tokens`).
+- **Autenticación JWT, RLS y Endurecimiento Backend (`backend/app/`):**
+  - [`backend/pyproject.toml`](./backend/pyproject.toml) *(agregado `PyJWT>=2.9.0` MIT y `httpx>=0.27.0` BSD)*
+  - [`.env.example`](./.env.example), [`deploy/.env.hybrid.example`](./deploy/.env.hybrid.example), [`backend/app/core/config.py`](./backend/app/core/config.py) *(validación estricta de `AUREVION_JWT_SECRET >= 32` chars y bloqueo de `AUREVION_ALLOW_DEV_HEADERS=true` en `production`)*
+  - [`backend/app/core/auth.py`](./backend/app/core/auth.py) *(hashing `hashlib.scrypt` + `hmac.compare_digest`, JWT `HS256` estricto con rechazo de `alg: none`, `InMemoryRateLimiter` para HTTP 429)*
+  - [`backend/app/core/errors.py`](./backend/app/core/errors.py) *(`UnauthorizedError` 401 y `TooManyRequestsError` 429)*
+  - [`backend/app/core/security.py`](./backend/app/core/security.py) *(`Authorization: Bearer <token>` prioritario, fallback dev headers solo fuera de producción, `require_admin_access`)*
+  - [`backend/app/core/database.py`](./backend/app/core/database.py) *(inyección automática `set_config('app.current_tenant_id', $1, true)` en `connection(tenant_id=...)` y `transaction(tenant_id=...)`, propagado a todos los servicios)*
+  - [`backend/app/schemas/auth.py`](./backend/app/schemas/auth.py), [`backend/app/repositories/auth_repository.py`](./backend/app/repositories/auth_repository.py), [`backend/app/services/auth_service.py`](./backend/app/services/auth_service.py), [`backend/app/api/v1/auth.py`](./backend/app/api/v1/auth.py) (`/login`, `/refresh`, `/logout`, `/me`, `/users`)
+  - [`backend/app/api/v1/router.py`](./backend/app/api/v1/router.py) y [`backend/app/main.py`](./backend/app/main.py) *(middleware de cabeceras de seguridad HTTP + límite de tamaño y profundidad JSON contra App-DoS)*
+- **Frontend JWT (`frontend/`):**
+  - [`frontend/src/lib/types.ts`](./frontend/src/lib/types.ts), [`frontend/src/lib/api.ts`](./frontend/src/lib/api.ts), [`frontend/src/context/SessionContext.tsx`](./frontend/src/context/SessionContext.tsx), [`frontend/src/components/AppShell.tsx`](./frontend/src/components/AppShell.tsx), [`frontend/src/app/login/page.tsx`](./frontend/src/app/login/page.tsx)
+- **Higiene y Pruebas (`tests/` y `.gitignore`):**
+  - [`.gitignore`](./.gitignore) *(agregado `*.tsbuildinfo`)*
+  - [`tests/integration/_cleanup.py`](./tests/integration/_cleanup.py) *(limpieza completa de tenants temporales en `finally` para `test_postgres_phase1.py`, `phase2.py`, `phase3.py` y `phase5_rls.py`)*
+  - [`tests/test_phase5_security.py`](./tests/test_phase5_security.py) y [`tests/integration/test_postgres_phase5_rls.py`](./tests/integration/test_postgres_phase5_rls.py)
+
+### 2. Resultados Exactos de Validaciones Ejecutadas
+- `python -m compileall -q backend tests` → **Exit code `0`**
+- `python -m pytest -v tests` → **`26 passed, 4 skipped in 3.62s`**
+- `pnpm typecheck` (`tsc --noEmit`) → **Exit code `0`** (`0` errores)
+- `pnpm build` (`next build` standalone) → **Exit code `0`** (`✓ Compiled successfully in 5.8s`, `11/11` páginas estáticas incluyendo `/login`)
+
+### 3. Comandos Manuales de PowerShell para Aplicar Migración `0002` y Correr Integración Completa (Fases 1–5)
+
+```powershell
+# 1. Asegurar aurevion-dev-postgres activo
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+
+# 2. Aplicar la migración idempotente de Auth y Row-Level Security
+docker exec -i aurevion-dev-postgres psql -U aurevion_dev -d aurevion_dev -v ON_ERROR_STOP=1 -f /migrations/0002_auth_and_rls.sql
+
+# 3. Asegurar que .env define AUREVION_JWT_SECRET (>= 32 caracteres) y cargar variables en la sesión
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+    $parts = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($parts[0].Trim(), $parts[1].Trim(), 'Process')
+}
+
+# 4. Ejecutar TODA la suite (30 tests: 26 unitarias + 4 integración real Fases 1, 2, 3 y 5 RLS)
+$env:AUREVION_RUN_INTEGRATION_TESTS = "1"
+python -m pytest -v tests
+
+# 5. Verificar que no quedaron tenants residuales de prueba en aurevion_dev
+docker exec -i aurevion-dev-postgres psql -U aurevion_dev -d aurevion_dev -c "SELECT slug, name FROM core.tenants;"
+
+# 6. Al terminar, detener limpiamente el contenedor
+docker compose -f docker-compose.dev.yml down
+```

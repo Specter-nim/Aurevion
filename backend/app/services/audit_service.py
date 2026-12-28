@@ -23,7 +23,7 @@ class AuditService:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             return await self._audit_repo.list_logs(
                 conn,
                 tenant_id=ctx.tenant_id,

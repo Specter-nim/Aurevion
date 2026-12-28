@@ -25,7 +25,7 @@ class CaseService:
     async def create_case(self, ctx: RequestContext, payload: CaseCreate) -> dict[str, Any]:
         require_write_access(ctx)
         try:
-            async with self._db.transaction() as conn:
+            async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
                 created = await self._case_repo.create(
                     conn,
                     tenant_id=ctx.tenant_id,
@@ -56,7 +56,7 @@ class CaseService:
             raise
 
     async def get_case(self, ctx: RequestContext, case_id: UUID) -> dict[str, Any]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             case = await self._case_repo.get_by_id(conn, tenant_id=ctx.tenant_id, case_id=case_id)
         if case is None:
             raise NotFoundError("Case not found")
@@ -71,7 +71,7 @@ class CaseService:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             return await self._case_repo.list_cases(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -91,7 +91,7 @@ class CaseService:
         raw_updates = payload.model_dump(exclude_unset=True)
         if "status" in raw_updates and raw_updates["status"] is not None:
             raw_updates["status"] = raw_updates["status"].value
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             updated = await self._case_repo.update(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -121,7 +121,7 @@ class CaseService:
         payload: CaseEntityLinkRequest,
     ) -> dict[str, Any]:
         require_write_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             case = await self._case_repo.get_by_id(conn, tenant_id=ctx.tenant_id, case_id=case_id)
             if case is None:
                 raise NotFoundError("Case not found")
@@ -160,7 +160,7 @@ class CaseService:
         entity_id: UUID,
     ) -> dict[str, Any]:
         require_write_access(ctx)
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             removed = await self._case_repo.unlink_entity(
                 conn,
                 tenant_id=ctx.tenant_id,

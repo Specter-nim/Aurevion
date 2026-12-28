@@ -34,7 +34,7 @@ class AgentService:
         try:
             outcome = await self._orchestrator.run_investigation(ctx, payload)
         except PrivacyPolicyViolationError as exc:
-            async with self._db.transaction() as conn:
+            async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
                 await self._audit_repo.insert_log(
                     conn,
                     tenant_id=ctx.tenant_id,
@@ -55,7 +55,7 @@ class AgentService:
 
         elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
 
-        async with self._db.transaction() as conn:
+        async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
             draft = await self._draft_repo.create(
                 conn,
                 tenant_id=ctx.tenant_id,

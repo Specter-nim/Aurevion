@@ -1,12 +1,15 @@
 from contextlib import asynccontextmanager
+import json
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.agents.kyc_agent import KycAgentOrchestrator
 from app.api.health import router as health_router
 from app.api.v1.router import api_v1_router
+from app.core.auth import InMemoryRateLimiter
 from app.core.config import Settings, get_settings
 from app.core.database import db_manager
 from app.core.errors import register_exception_handlers
@@ -14,6 +17,7 @@ from app.providers.embeddings import DeterministicHashEmbeddingProvider, Embeddi
 from app.providers.llm import DeterministicKYCLLMProvider, LLMProvider, OllamaLLMProvider
 from app.repositories.agent_draft_repository import AgentDraftRepository
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.auth_repository import AuthRepository
 from app.repositories.case_repository import CaseRepository
 from app.repositories.document_repository import DocumentRepository
 from app.repositories.embedding_repository import EmbeddingRepository
@@ -24,6 +28,7 @@ from app.repositories.search_repository import SearchRepository
 from app.services.agent_draft_service import AgentDraftService
 from app.services.agent_service import AgentService
 from app.services.audit_service import AuditService
+from app.services.auth_service import AuthService
 from app.services.case_service import CaseService
 from app.services.document_service import DocumentService
 from app.services.embedding_service import EmbeddingService
@@ -44,6 +49,16 @@ def _resolve_llm_provider(settings: Settings, explicit: LLMProvider | None) -> L
     return DeterministicKYCLLMProvider()
 
 
+def _exceeds_json_depth(value: Any, max_depth: int, current_depth: int = 0) -> bool:
+    if current_depth > max_depth:
+        return True
+    if isinstance(value, dict):
+        return any(_exceeds_json_depth(v, max_depth, current_depth + 1) for v in value.values())
+    if isinstance(value, list):
+        return any(_exceeds_json_depth(v, max_depth, current_depth + 1) for v in value)
+    return False
+
+
 def create_app(
     settings: Settings | None = None,
     database: Any | None = None,
@@ -57,8 +72,10 @@ def create_app(
     embedding_repo: Any | None = None,
     search_repo: Any | None = None,
     agent_draft_repo: Any | None = None,
+    auth_repo: Any | None = None,
     embedding_provider: EmbeddingProvider | None = None,
     llm_provider: LLMProvider | None = None,
+    rate_limiter: InMemoryRateLimiter | None = None,
 ) -> FastAPI:
     app_settings = settings or get_settings()
     app_db = database or db_manager
@@ -71,6 +88,7 @@ def create_app(
     resolved_embedding_repo = embedding_repo or EmbeddingRepository()
     resolved_search_repo = search_repo or SearchRepository()
     resolved_draft_repo = agent_draft_repo or AgentDraftRepository()
+    resolved_auth_repo = auth_repo or AuthRepository()
     resolved_provider = embedding_provider or DeterministicHashEmbeddingProvider(
         model_name=app_settings.embedding_model,
         dimensions=app_settings.embedding_dimensions,
@@ -87,7 +105,7 @@ def create_app(
 
     app = FastAPI(
         title=app_settings.app_name,
-        version="0.3.0",
+        version="0.5.0",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -95,8 +113,48 @@ def create_app(
         allow_origins=app_settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["X-Tenant-Id", "X-Actor-Id", "X-Actor-Role", "X-Correlation-Id", "Content-Type"],
+        allow_headers=[
+            "Authorization",
+            "X-Tenant-Id",
+            "X-Actor-Id",
+            "X-Actor-Role",
+            "X-Correlation-Id",
+            "Content-Type",
+        ],
     )
+
+    @app.middleware("http")
+    async def security_hardening_middleware(request: Request, call_next: Any) -> Any:
+        if request.method in ("POST", "PUT", "PATCH"):
+            body = await request.body()
+            if len(body) > app_settings.max_request_body_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request payload too large", "code": "payload_too_large"},
+                )
+            content_type = (request.headers.get("content-type") or "").lower()
+            if body and "application/json" in content_type:
+                try:
+                    parsed = json.loads(body)
+                except ValueError:
+                    return JSONResponse(
+                        status_code=400,
+                        content={"detail": "Malformed JSON body", "code": "bad_request"},
+                    )
+                if _exceeds_json_depth(parsed, app_settings.max_json_depth):
+                    return JSONResponse(
+                        status_code=400,
+                        content={"detail": "JSON nesting depth limit exceeded", "code": "bad_request"},
+                    )
+
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/v1/auth"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     register_exception_handlers(app)
 
     entity_service = EntityService(app_db, resolved_entity_repo, resolved_audit_repo)
@@ -139,9 +197,17 @@ def create_app(
         resolved_case_repo,
         resolved_audit_repo,
     )
+    auth_service = AuthService(
+        app_db,
+        app_settings,
+        resolved_auth_repo,
+        resolved_audit_repo,
+        rate_limiter,
+    )
 
     app.state.settings = app_settings
     app.state.db = app_db
+    app.state.auth_service = auth_service
     app.state.entity_service = entity_service
     app.state.relationship_service = relationship_service
     app.state.case_service = case_service

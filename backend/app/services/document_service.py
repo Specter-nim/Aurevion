@@ -22,7 +22,7 @@ class DocumentService:
     async def ingest_document(self, ctx: RequestContext, payload: DocumentCreate) -> dict[str, Any]:
         require_write_access(ctx)
         try:
-            async with self._db.transaction() as conn:
+            async with self._db.transaction(tenant_id=ctx.tenant_id) as conn:
                 created = await self._doc_repo.create(
                     conn,
                     tenant_id=ctx.tenant_id,
@@ -54,7 +54,7 @@ class DocumentService:
             raise
 
     async def get_document(self, ctx: RequestContext, document_id: UUID) -> dict[str, Any]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             doc = await self._doc_repo.get_by_id(
                 conn,
                 tenant_id=ctx.tenant_id,
@@ -74,7 +74,7 @@ class DocumentService:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        async with self._db.connection() as conn:
+        async with self._db.connection(tenant_id=ctx.tenant_id) as conn:
             return await self._doc_repo.list_documents(
                 conn,
                 tenant_id=ctx.tenant_id,
