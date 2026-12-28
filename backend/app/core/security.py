@@ -24,6 +24,11 @@ WRITE_ROLES = {
     ActorRole.REVIEWER,
 }
 
+APPROVAL_ROLES = {
+    ActorRole.SYSTEM_ADMIN,
+    ActorRole.REVIEWER,
+}
+
 
 class RequestContext(BaseModel):
     tenant_id: UUID
@@ -82,3 +87,8 @@ def get_request_context(
 def require_write_access(ctx: RequestContext) -> None:
     if ctx.actor_role not in WRITE_ROLES:
         raise ForbiddenError("Current role does not have write permissions")
+
+
+def require_approval_access(ctx: RequestContext) -> None:
+    if ctx.actor_role not in APPROVAL_ROLES:
+        raise ForbiddenError("Current role does not have approval permissions")

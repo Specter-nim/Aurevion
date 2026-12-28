@@ -23,6 +23,10 @@ class Settings(BaseModel):
     hnsw_ef_search: int = Field(default=80, ge=40, le=120)
     ai_mode: str = Field(default="local_disabled")
     allow_external_ai_api: bool = Field(default=False)
+    llm_provider: str = Field(default="deterministic")
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434")
+    ollama_model: str = Field(default="llama3.1:8b")
+    agent_max_steps: int = Field(default=5, ge=1, le=5)
     storage_root: str = Field(default="D:/Projects/AUREVION/data/storage")
 
     @property
@@ -61,6 +65,10 @@ class Settings(BaseModel):
             ai_mode=os.getenv("AUREVION_AI_MODE", "local_disabled"),
             allow_external_ai_api=os.getenv("AUREVION_ALLOW_EXTERNAL_AI_API", "false").lower()
             == "true",
+            llm_provider=os.getenv("AUREVION_LLM_PROVIDER", "deterministic"),
+            ollama_base_url=os.getenv("AUREVION_OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+            ollama_model=os.getenv("AUREVION_OLLAMA_MODEL", "llama3.1:8b"),
+            agent_max_steps=int(os.getenv("AUREVION_AGENT_MAX_STEPS", "5")),
             storage_root=os.getenv("AUREVION_STORAGE_ROOT", "D:/Projects/AUREVION/data/storage"),
         )
 

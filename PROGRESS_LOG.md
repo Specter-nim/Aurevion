@@ -308,3 +308,55 @@ python -m pytest -v tests
 # 5. Al finalizar, detener limpiamente el contenedor
 docker compose -f docker-compose.dev.yml down
 ```
+
+---
+
+## Sesión 5 — Fase 3: Agentes KYC Auditables, Guardrails Anti-Injection y Flujo HITL (27/12/2026)
+
+### 1. Inventario de Archivos Creados / Actualizados en Fase 3
+- **Configuración y RBAC de aprobación:**
+  - [`.env.example`](./.env.example), [`backend/app/core/config.py`](./backend/app/core/config.py) *(`AUREVION_LLM_PROVIDER`, `AUREVION_OLLAMA_BASE_URL`, `AUREVION_OLLAMA_MODEL`, `AUREVION_AGENT_MAX_STEPS`)*
+  - [`backend/app/core/security.py`](./backend/app/core/security.py) *(`APPROVAL_ROLES` = `system_admin`, `reviewer`; `require_approval_access`)*
+- **Proveedores LLM desacoplados (`backend/app/providers/`):**
+  - [`backend/app/providers/llm.py`](./backend/app/providers/llm.py) *(protocolo `LLMProvider`, `DeterministicKYCLLMProvider` offline \$0 y `OllamaLLMProvider` asíncrono sobre `httpx` apuntando a `http://127.0.0.1:11434` con timeout estricto y HTTP 503 si no está disponible)*
+- **Guardrails y Orquestador KYC (`backend/app/agents/`):**
+  - [`backend/app/agents/guardrails.py`](./backend/app/agents/guardrails.py) *(sanitización anti-prompt injection `<untrusted_evidence>`, allowlist estricta de herramientas de solo lectura, `StepBudget` ≤ 5 pasos y `enforce_privacy_policy` bloqueando proveedores externos ante documentos confidenciales/restringidos/PII)*
+  - [`backend/app/agents/kyc_agent.py`](./backend/app/agents/kyc_agent.py) *(orquestador read-only por `tenant_id` usando `get_entity`, `traverse_graph`, `hybrid_search` y `get_case_context`)*
+- **Persistencia HITL, Schemas y Servicios:**
+  - [`backend/app/repositories/agent_draft_repository.py`](./backend/app/repositories/agent_draft_repository.py) *(compatible con `ai.agent_drafts` y estados `pending_approval` / `approved` / `rejected` de `0001_initial_schema.sql`)*
+  - [`backend/app/schemas/agents.py`](./backend/app/schemas/agents.py)
+  - [`backend/app/services/agent_draft_service.py`](./backend/app/services/agent_draft_service.py) *(transición atómica HITL con aplicación en `core.*`, bloqueo `409` en doble resolución y auditoría inmutable)*
+  - [`backend/app/services/agent_service.py`](./backend/app/services/agent_service.py) *(auditoría atómica `agent.kyc_investigate` y `agent.privacy_block` en `audit.audit_logs`)*
+- **API REST v1 y cableado:**
+  - [`backend/app/api/v1/agents.py`](./backend/app/api/v1/agents.py) (`POST /api/v1/agents/kyc/investigate`, `GET /api/v1/agent-drafts`, `GET /api/v1/agent-drafts/{draft_id}`, `POST /api/v1/agent-drafts/{draft_id}/approve`, `POST /api/v1/agent-drafts/{draft_id}/reject`)
+  - [`backend/app/api/v1/router.py`](./backend/app/api/v1/router.py) y [`backend/app/main.py`](./backend/app/main.py)
+- **Pruebas automatizadas (`tests/`):**
+  - [`tests/test_phase3_unit.py`](./tests/test_phase3_unit.py)
+  - [`tests/integration/test_postgres_phase3.py`](./tests/integration/test_postgres_phase3.py)
+
+### 2. Resultados de Validación Local
+- `python -m compileall -q backend tests` → **Exit code `0`** (`OK`)
+- `python -m pytest -v tests` → **`18 passed, 3 skipped in 2.61s`**
+
+### 3. Comandos Manuales de PowerShell para Integración de Fase 3
+
+```powershell
+# 1. Asegurar aurevion-dev-postgres activo
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+
+# 2. Cargar variables de .env en la sesión actual
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+    $parts = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($parts[0].Trim(), $parts[1].Trim(), 'Process')
+}
+
+# 3. Ejecutar pruebas de integración de Fase 1 + Fase 2 + Fase 3
+$env:AUREVION_RUN_INTEGRATION_TESTS = "1"
+python -m pytest -v -m integration tests
+
+# 4. Ejecutar la suite completa (21 tests: unitarias + integración)
+python -m pytest -v tests
+
+# 5. Al finalizar, detener limpiamente el contenedor
+docker compose -f docker-compose.dev.yml down
+```
