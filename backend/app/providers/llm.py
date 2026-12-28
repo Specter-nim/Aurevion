@@ -1,9 +1,46 @@
 import json
+import re
 from typing import Any, Protocol
 
 import httpx
 
 from app.core.errors import ServiceUnavailableError
+
+
+FENCED_JSON_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
+
+
+def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
+    stripped = raw_text.strip()
+    if not stripped:
+        return None
+    try:
+        parsed = json.loads(stripped)
+        if isinstance(parsed, dict):
+            return parsed
+    except ValueError:
+        pass
+
+    fenced = FENCED_JSON_RE.search(stripped)
+    if fenced:
+        try:
+            parsed = json.loads(fenced.group(1))
+            if isinstance(parsed, dict):
+                return parsed
+        except ValueError:
+            pass
+
+    start = stripped.find("{")
+    end = stripped.rfind("}")
+    if start != -1 and end > start:
+        try:
+            parsed = json.loads(stripped[start : end + 1])
+            if isinstance(parsed, dict):
+                return parsed
+        except ValueError:
+            pass
+
+    return None
 
 
 class LLMProvider(Protocol):
@@ -76,11 +113,13 @@ class OllamaLLMProvider:
         self,
         base_url: str = "http://127.0.0.1:11434",
         model_name: str = "llama3.1:8b",
-        timeout_seconds: float = 20.0,
+        timeout_seconds: float = 120.0,
+        keep_alive: str = "10m",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model_name = model_name
         self.timeout_seconds = timeout_seconds
+        self.keep_alive = keep_alive
 
     async def synthesize_kyc(self, context: dict[str, Any]) -> dict[str, Any]:
         prompt = (
@@ -98,6 +137,7 @@ class OllamaLLMProvider:
                         "prompt": prompt,
                         "stream": False,
                         "format": "json",
+                        "keep_alive": self.keep_alive,
                     },
                 )
         except httpx.HTTPError as exc:
@@ -108,16 +148,53 @@ class OllamaLLMProvider:
 
         try:
             body = response.json()
-            parsed = json.loads(body.get("response", "{}"))
-        except (ValueError, TypeError) as exc:
-            raise ServiceUnavailableError("Local Ollama LLM returned malformed output") from exc
+        except ValueError as exc:
+            raise ServiceUnavailableError("Local Ollama LLM returned non-JSON HTTP body") from exc
 
-        risk = parsed.get("recommended_risk_level", context["entity"].get("risk_level", 0))
-        risk_int = max(0, min(3, int(risk)))
+        raw_response = str(body.get("response", ""))
+        parsed = _extract_json_object(raw_response)
+
+        entity = context["entity"]
+        graph = context["graph"]
+        cycles_detected = int(graph.get("cycles_detected", 0))
+        neighbor_count = max(len(graph.get("nodes", [])) - 1, 0)
+        fallback_risk = max(int(entity.get("risk_level", 0)), 3 if cycles_detected > 0 else 0)
+
+        if parsed is None:
+            return {
+                "summary": (
+                    f"Structured fallback KYC summary for '{entity.get('canonical_name')}': "
+                    f"{cycles_detected} cycle(s), {neighbor_count} neighbor(s), "
+                    f"{len(context.get('documents', []))} evidence document(s)."
+                ),
+                "alerts": ["Model returned unstructured output; safe structured fallback applied."],
+                "recommended_risk_level": max(0, min(3, fallback_risk)),
+                "cycles_detected": cycles_detected,
+                "neighbor_count": neighbor_count,
+            }
+
+        raw_risk = parsed.get("recommended_risk_level", fallback_risk)
+        try:
+            risk_int = max(0, min(3, int(raw_risk)))
+        except (ValueError, TypeError):
+            risk_int = max(0, min(3, fallback_risk))
+
+        raw_alerts = parsed.get("alerts")
+        if isinstance(raw_alerts, list):
+            alerts = [str(item) for item in raw_alerts if str(item).strip()]
+        elif isinstance(raw_alerts, str) and raw_alerts.strip():
+            alerts = [raw_alerts.strip()]
+        else:
+            alerts = []
+
+        summary = str(parsed.get("summary") or "").strip()
+        if not summary:
+            summary = f"KYC synthesis for '{entity.get('canonical_name')}' completed via local Ollama."
+
         return {
-            "summary": str(parsed.get("summary", "KYC synthesis completed via local Ollama.")),
-            "alerts": [str(item) for item in parsed.get("alerts", [])],
+            "summary": summary,
+            "alerts": alerts,
             "recommended_risk_level": risk_int,
-            "cycles_detected": int(context["graph"].get("cycles_detected", 0)),
-            "neighbor_count": max(len(context["graph"].get("nodes", [])) - 1, 0),
+            "cycles_detected": cycles_detected,
+            "neighbor_count": neighbor_count,
         }

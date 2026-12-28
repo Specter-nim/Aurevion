@@ -156,6 +156,7 @@ class KycAgentOrchestrator:
             "injection_warnings": injection_warnings,
             "provider": self._llm_provider.provider_name,
             "model_name": self._llm_provider.model_name,
+            "is_local": self._llm_provider.is_local,
         }
 
         return {
@@ -165,4 +166,5 @@ class KycAgentOrchestrator:
             "injection_warnings": injection_warnings,
             "provider": self._llm_provider.provider_name,
             "model_name": self._llm_provider.model_name,
+            "is_local": self._llm_provider.is_local,
         }

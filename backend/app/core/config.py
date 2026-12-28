@@ -29,6 +29,7 @@ class Settings(BaseModel):
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=26_214_400)
     max_json_depth: int = Field(default=12, ge=2, le=64)
     default_tenant_slug: str = Field(default="default")
+    embedding_provider: str = Field(default="deterministic")
     embedding_model: str = Field(default="nomic-embed-text")
     embedding_dimensions: int = Field(default=768, ge=64, le=4096)
     hnsw_ef_search: int = Field(default=80, ge=40, le=120)
@@ -36,7 +37,10 @@ class Settings(BaseModel):
     allow_external_ai_api: bool = Field(default=False)
     llm_provider: str = Field(default="deterministic")
     ollama_base_url: str = Field(default="http://127.0.0.1:11434")
+    ollama_embed_model: str = Field(default="nomic-embed-text")
     ollama_model: str = Field(default="llama3.1:8b")
+    ollama_timeout_seconds: float = Field(default=120.0, ge=5.0, le=600.0)
+    ollama_keep_alive: str = Field(default="10m")
     agent_max_steps: int = Field(default=5, ge=1, le=5)
     storage_root: str = Field(default="D:/Projects/AUREVION/data/storage")
 
@@ -102,15 +106,19 @@ class Settings(BaseModel):
             max_request_body_bytes=int(os.getenv("AUREVION_MAX_REQUEST_BODY_BYTES", "1048576")),
             max_json_depth=int(os.getenv("AUREVION_MAX_JSON_DEPTH", "12")),
             default_tenant_slug=os.getenv("AUREVION_DEFAULT_TENANT_SLUG", "default"),
+            embedding_provider=os.getenv("AUREVION_EMBEDDING_PROVIDER", "deterministic").strip().lower(),
             embedding_model=os.getenv("AUREVION_EMBEDDING_MODEL", "nomic-embed-text"),
             embedding_dimensions=int(os.getenv("AUREVION_EMBEDDING_DIMENSIONS", "768")),
             hnsw_ef_search=int(os.getenv("AUREVION_HNSW_EF_SEARCH", "80")),
             ai_mode=os.getenv("AUREVION_AI_MODE", "local_disabled"),
             allow_external_ai_api=os.getenv("AUREVION_ALLOW_EXTERNAL_AI_API", "false").lower()
             == "true",
-            llm_provider=os.getenv("AUREVION_LLM_PROVIDER", "deterministic"),
+            llm_provider=os.getenv("AUREVION_LLM_PROVIDER", "deterministic").strip().lower(),
             ollama_base_url=os.getenv("AUREVION_OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+            ollama_embed_model=os.getenv("AUREVION_OLLAMA_EMBED_MODEL", "nomic-embed-text"),
             ollama_model=os.getenv("AUREVION_OLLAMA_MODEL", "llama3.1:8b"),
+            ollama_timeout_seconds=float(os.getenv("AUREVION_OLLAMA_TIMEOUT_SECONDS", "120.0")),
+            ollama_keep_alive=os.getenv("AUREVION_OLLAMA_KEEP_ALIVE", "10m"),
             agent_max_steps=int(os.getenv("AUREVION_AGENT_MAX_STEPS", "5")),
             storage_root=os.getenv("AUREVION_STORAGE_ROOT", "D:/Projects/AUREVION/data/storage"),
         )

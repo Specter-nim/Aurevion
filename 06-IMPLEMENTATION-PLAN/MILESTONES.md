@@ -21,8 +21,9 @@
 | **M4.1** | Fase 4 | Interfaz Web Analítica (Búsqueda, Entidades, Grafo 2D, Casos, Aprobaciones) | `M3.1` | Demo extremo a extremo del caso de uso piloto (`Q-01`) |
 | **M4.2** | Fase 4 | Paquete de Despliegue Híbrido Portable y Auditoría Final MVP (`COMPLETADO`) | `M4.1`, `Q-08` | `deploy/docker-compose.hybrid.yml`, Dockerfiles multi-stage y scripts `SHA-256` |
 | **M5.1** | Fase 5 | Endurecimiento Productivo: Auth JWT (`HS256`), Rate Limit y RLS Multitenant (`COMPLETADO`) | `M4.2` | `migrations/0002_auth_and_rls.sql`, `/api/v1/auth/*`, `/login` y `test_postgres_phase5_rls.py` |
-| **M6.1** | Fase 6 | Certificación de Stack Híbrido (`aurevion_admin` vs. `aurevion_app`), `init-app-role.sh` y E2E `NOBYPASSRLS` (`IMPLEMENTADO`) | `M5.1` | `deploy/init-app-role.sh`, `test_postgres_phase6_e2e.py`, bloqueo placeholders en `production` |
-| **M7.1** | Post-MVP | `BENCH-008` (Ollama en RTX 5070) y despliegue real en VPS Linux (`PENDIENTE`) | `M6.1` | Informe `BENCH-008` en `D:\Aurevion-Benchmarks` y despliegue VPS con TLS |
+| **M6.1** | Fase 6 | Certificación de Stack Híbrido (`aurevion_admin` vs. `aurevion_app`), `init-app-role.sh` y E2E `NOBYPASSRLS` (`COMPLETADO`) | `M5.1` | `deploy/init-app-role.sh`, `test_postgres_phase6_e2e.py`, builds multi-stage certificados |
+| **M7.1** | Fase 7 | `BENCH-008` (Ollama `0.40.26` en RTX 5070) e integración real de `OllamaEmbeddingProvider` + `OllamaLLMProvider` (`COMPLETADO`) | `M6.1` | `02-BENCHMARKS/BENCH-008-OLLAMA-RTX5070.md`, `test_phase7_ollama_unit.py`, `test_ollama_live_phase7.py` |
+| **M8.1** | Post-MVP | Despliegue real en VPS Linux con TLS y prueba `BENCH-009` de restauración (`PENDIENTE`) | `M7.1` | VPS Linux operativo con `deploy/docker-compose.hybrid.yml` y `nginx.conf` |
 
 ---
 

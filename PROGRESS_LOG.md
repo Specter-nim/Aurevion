@@ -565,3 +565,53 @@ finally {
 2. Realizar commit manual de Fase 6 en Git cuando estés conforme.
 3. *(Opcional)* Verificar/limpiar cualquier tenant residual previo en `aurevion_dev` (`SELECT slug, name FROM core.tenants;`).
 4. Arrancar **`BENCH-008`** instalando **Ollama** sobre la `RTX 5070` (`12 227 MiB` total / ~`9 319 MiB` libres, respetando el techo ≤ `8 GiB` VRAM y política `70 % / 75 %` del host) para validar inferencia local con `OllamaLLMProvider`.
+
+---
+
+## Sesión 9 — Fase 7: Registro de `BENCH-008` e Integración Real de Ollama (`RTX 5070`) (28/12/2026)
+
+### 1. Inventario de Archivos Creados / Actualizados en Fase 7
+- **Documentación oficial de `BENCH-008` e hitos:**
+  - [`02-BENCHMARKS/BENCH-008-OLLAMA-RTX5070.md`](./02-BENCHMARKS/BENCH-008-OLLAMA-RTX5070.md) *(Ollama `0.40.26` en RTX 5070: `nomic-embed-text` `768`d warm `18 ms`, `llama3.1:8b` warm `1 642 ms` / `111.45 tok/s`, carga simultánea `58.55 °C` y `7 355 / 12 227 MiB` = `60.1 %` VRAM)*
+  - [`02-BENCHMARKS/BENCHMARK-INDEX.md`](./02-BENCHMARKS/BENCHMARK-INDEX.md), [`06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md`](./06-IMPLEMENTATION-PLAN/ACCEPTANCE-CRITERIA.md), [`06-IMPLEMENTATION-PLAN/MILESTONES.md`](./06-IMPLEMENTATION-PLAN/MILESTONES.md)
+- **Proveedores locales Ollama y configuración (`backend/app/`):**
+  - [`backend/app/providers/embeddings.py`](./backend/app/providers/embeddings.py) *(`OllamaEmbeddingProvider` asíncrono sobre `httpx` contra `/api/embed`, `is_local=True`, validación estricta `768` dims + normalización L2 y HTTP `503` limpio ante fallo/timeout)*
+  - [`backend/app/providers/llm.py`](./backend/app/providers/llm.py) *(`OllamaLLMProvider` endurecido con `timeout_seconds=120.0`, `keep_alive="10m"`, extracción robusta de JSON limpio / envuelto en bloques markdown y fallback estructurado seguro)*
+  - [`backend/app/core/config.py`](./backend/app/core/config.py), [`.env.example`](./.env.example), [`deploy/.env.hybrid.example`](./deploy/.env.hybrid.example) *(`AUREVION_EMBEDDING_PROVIDER`, `AUREVION_OLLAMA_EMBED_MODEL`, `AUREVION_OLLAMA_TIMEOUT_SECONDS=120.0`, `AUREVION_OLLAMA_KEEP_ALIVE=10m`)*
+  - [`backend/app/agents/kyc_agent.py`](./backend/app/agents/kyc_agent.py), [`backend/app/services/agent_service.py`](./backend/app/services/agent_service.py) *(traza `is_local` en borrador y auditoría sin filtrar texto sensible)*
+  - [`backend/app/main.py`](./backend/app/main.py) *(fábrica `_resolve_embedding_provider` y `_resolve_llm_provider`)*
+- **Pruebas automatizadas (`tests/`):**
+  - [`tests/test_phase7_ollama_unit.py`](./tests/test_phase7_ollama_unit.py) *(mocks `httpx` para embeddings/LLM + selección por `Settings`)*
+  - [`tests/integration/test_ollama_live_phase7.py`](./tests/integration/test_ollama_live_phase7.py) *(integración real opt-in con `AUREVION_RUN_OLLAMA_TESTS=1` + `AUREVION_RUN_INTEGRATION_TESTS=1`)*
+
+### 2. Resultados Exactos de Validaciones Ejecutadas
+- `python -m compileall -q backend tests` → **Exit code `0`**
+- `python -m pytest -v tests` → **`29 passed, 6 skipped in 2.56s`**
+
+### 3. Comandos Manuales de PowerShell para Prueba en Vivo (`aurevion-dev-postgres` + Ollama RTX 5070)
+
+```powershell
+# 1. Asegurar aurevion-dev-postgres activo y Ollama escuchando en 127.0.0.1:11434
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+Invoke-RestMethod http://127.0.0.1:11434/api/tags | Out-Null
+
+# 2. Cargar variables de .env en la sesión actual
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+    $parts = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($parts[0].Trim(), $parts[1].Trim(), 'Process')
+}
+
+# 3. Ejecutar prueba de integración en vivo con nomic-embed-text (768d) + llama3.1:8b + pgvector + HITL
+$env:PYTHONPATH = "D:\Projects\AUREVION\backend"
+$env:AUREVION_RUN_INTEGRATION_TESTS = "1"
+$env:AUREVION_RUN_OLLAMA_TESTS = "1"
+python -m pytest -v tests/integration/test_ollama_live_phase7.py
+
+# 4. (Opcional) Levantar la API local usando Ollama en vivo para probar desde http://127.0.0.1:3000
+$env:AUREVION_EMBEDDING_PROVIDER = "ollama"
+$env:AUREVION_LLM_PROVIDER = "ollama"
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# 5. Al terminar, detener limpiamente el contenedor dev
+docker compose -f docker-compose.dev.yml down
+```

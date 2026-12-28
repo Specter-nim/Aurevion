@@ -13,7 +13,11 @@ from app.core.auth import InMemoryRateLimiter
 from app.core.config import Settings, get_settings
 from app.core.database import db_manager
 from app.core.errors import register_exception_handlers
-from app.providers.embeddings import DeterministicHashEmbeddingProvider, EmbeddingProvider
+from app.providers.embeddings import (
+    DeterministicHashEmbeddingProvider,
+    EmbeddingProvider,
+    OllamaEmbeddingProvider,
+)
 from app.providers.llm import DeterministicKYCLLMProvider, LLMProvider, OllamaLLMProvider
 from app.repositories.agent_draft_repository import AgentDraftRepository
 from app.repositories.audit_repository import AuditRepository
@@ -38,6 +42,26 @@ from app.services.relationship_service import RelationshipService
 from app.services.search_service import SearchService
 
 
+def _resolve_embedding_provider(
+    settings: Settings,
+    explicit: EmbeddingProvider | None,
+) -> EmbeddingProvider:
+    if explicit is not None:
+        return explicit
+    if settings.embedding_provider == "ollama":
+        return OllamaEmbeddingProvider(
+            base_url=settings.ollama_base_url,
+            model_name=settings.ollama_embed_model,
+            dimensions=settings.embedding_dimensions,
+            timeout_seconds=settings.ollama_timeout_seconds,
+            keep_alive=settings.ollama_keep_alive,
+        )
+    return DeterministicHashEmbeddingProvider(
+        model_name=settings.embedding_model,
+        dimensions=settings.embedding_dimensions,
+    )
+
+
 def _resolve_llm_provider(settings: Settings, explicit: LLMProvider | None) -> LLMProvider:
     if explicit is not None:
         return explicit
@@ -45,6 +69,8 @@ def _resolve_llm_provider(settings: Settings, explicit: LLMProvider | None) -> L
         return OllamaLLMProvider(
             base_url=settings.ollama_base_url,
             model_name=settings.ollama_model,
+            timeout_seconds=settings.ollama_timeout_seconds,
+            keep_alive=settings.ollama_keep_alive,
         )
     return DeterministicKYCLLMProvider()
 
@@ -89,10 +115,7 @@ def create_app(
     resolved_search_repo = search_repo or SearchRepository()
     resolved_draft_repo = agent_draft_repo or AgentDraftRepository()
     resolved_auth_repo = auth_repo or AuthRepository()
-    resolved_provider = embedding_provider or DeterministicHashEmbeddingProvider(
-        model_name=app_settings.embedding_model,
-        dimensions=app_settings.embedding_dimensions,
-    )
+    resolved_provider = _resolve_embedding_provider(app_settings, embedding_provider)
     resolved_llm = _resolve_llm_provider(app_settings, llm_provider)
 
     @asynccontextmanager

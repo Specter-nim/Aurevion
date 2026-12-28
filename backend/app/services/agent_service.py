@@ -83,6 +83,7 @@ class AgentService:
                     "injection_warnings": outcome["injection_warnings"],
                     "provider": outcome["provider"],
                     "model_name": outcome["model_name"],
+                    "is_local": outcome["is_local"],
                     "elapsed_ms": elapsed_ms,
                 },
             )
