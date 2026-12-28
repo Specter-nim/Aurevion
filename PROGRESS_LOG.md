@@ -360,3 +360,67 @@ python -m pytest -v tests
 # 5. Al finalizar, detener limpiamente el contenedor
 docker compose -f docker-compose.dev.yml down
 ```
+
+---
+
+## Sesión 6 — Fase 4: Frontend Analítico Next.js (`pnpm`), Despliegue Híbrido y Respaldos (27/12/2026)
+
+### 1. Inventario de Archivos Creados / Actualizados en Fase 4
+- **Frontend Next.js App Router + React + TypeScript (`frontend/`, licencias MIT):**
+  - [`frontend/package.json`](./frontend/package.json), [`frontend/tsconfig.json`](./frontend/tsconfig.json), [`frontend/next.config.mjs`](./frontend/next.config.mjs) (`output: "standalone"`), [`frontend/.env.example`](./frontend/.env.example)
+  - [`frontend/src/lib/types.ts`](./frontend/src/lib/types.ts) y [`frontend/src/lib/api.ts`](./frontend/src/lib/api.ts) *(cliente HTTP tipado cubriendo `/health/db` y todos los endpoints `/api/v1/*` con `ApiError` para 400/403/404/409/422/503)*
+  - [`frontend/src/context/SessionContext.tsx`](./frontend/src/context/SessionContext.tsx) *(selector persistente de contexto local `X-Tenant-Id`, `X-Actor-Id`, `X-Actor-Role` y helpers RBAC `canWrite`/`canApprove`)*
+  - [`frontend/src/components/AppShell.tsx`](./frontend/src/components/AppShell.tsx), [`frontend/src/app/globals.css`](./frontend/src/app/globals.css), [`frontend/src/app/layout.tsx`](./frontend/src/app/layout.tsx)
+  - Vistas analíticas:
+    - [`frontend/src/app/page.tsx`](./frontend/src/app/page.tsx) (Dashboard `/`: `/health/db`, KPIs y últimos eventos de auditoría)
+    - [`frontend/src/app/entities/page.tsx`](./frontend/src/app/entities/page.tsx) (Entidades KYC y Relaciones)
+    - [`frontend/src/app/cases/page.tsx`](./frontend/src/app/cases/page.tsx) (Casos KYC y vinculación de entidades)
+    - [`frontend/src/app/graph/page.tsx`](./frontend/src/app/graph/page.tsx) (Explorador de Grafos `CYCLE` en SVG interactivo con alerta de ciclos y detalle de nodo)
+    - [`frontend/src/app/search/page.tsx`](./frontend/src/app/search/page.tsx) (Ingesta documental + embeddings `768`d + búsqueda `FTS`, `Semantic` y `Hybrid RRF`)
+    - [`frontend/src/app/agents/page.tsx`](./frontend/src/app/agents/page.tsx) (Lanzador de Agente KYC y bandeja HITL con Aprobar/Rechazar)
+    - [`frontend/src/app/audit/page.tsx`](./frontend/src/app/audit/page.tsx) (Visor inmutable paginado de `audit.audit_logs`)
+- **Despliegue Híbrido VPS Linux (`deploy/`):**
+  - [`deploy/Dockerfile.backend`](./deploy/Dockerfile.backend) *(multi-stage Python 3.13 slim, usuario no-root `aurevion`, `HEALTHCHECK` HTTP)*
+  - [`deploy/Dockerfile.frontend`](./deploy/Dockerfile.frontend) *(multi-stage Node 22 + `pnpm` standalone, usuario no-root `nextjs`)*
+  - [`deploy/docker-compose.hybrid.yml`](./deploy/docker-compose.hybrid.yml) *(PostgreSQL 17 + `pgvector` con `wal_level=replica`, red interna aislada, límites explícitos CPU/RAM, solo proxy expuesto)*
+  - [`deploy/.env.hybrid.example`](./deploy/.env.hybrid.example) y [`deploy/nginx.conf.example`](./deploy/nginx.conf.example)
+- **Respaldos Locales y Pruebas Estructurales (`scripts/` y `tests/`):**
+  - [`scripts/backup_postgres.ps1`](./scripts/backup_postgres.ps1) (`pg_dump -Fc` + `.sha256` en `D:\Development\Backups\Aurevion`)
+  - [`scripts/verify_backup.ps1`](./scripts/verify_backup.ps1) (verificación de integridad `SHA-256`)
+  - [`tests/test_phase4_deploy.py`](./tests/test_phase4_deploy.py)
+
+### 2. Resultados Exactos de Validaciones Ejecutadas
+- `pnpm install` (en `frontend/`): **OK** (`12.2s`, `next 15.5.31`, `react 19.3.1`, `typescript 5.9.3`)
+- `pnpm typecheck` (`tsc --noEmit`): **Exit code `0`** (`0` errores)
+- `pnpm build` (`next build` standalone): **Exit code `0`** (`✓ Compiled successfully in 6.3s`, `10/10` páginas estáticas generadas; rutas `/`, `/agents`, `/audit`, `/cases`, `/entities`, `/graph`, `/search`)
+- `python -m compileall -q backend tests`: **Exit code `0`**
+- `python -m pytest -v tests`: **`22 passed, 3 skipped in 1.92s`**
+
+### 3. Comandos Manuales de PowerShell para Levantar el Stack Completo Local y Probar en Navegador
+
+```powershell
+# Terminal 1 — 1) Levantar PostgreSQL 17 + pgvector (aislado de AUREVION)
+docker compose -f docker-compose.dev.yml --env-file .env up -d
+
+# Obtener el UUID del tenant semilla ('default') para pegarlo en X-Tenant-Id del frontend
+docker exec -i aurevion-dev-postgres psql -U aurevion_dev -d aurevion_dev -t -A -c "SELECT id FROM core.tenants WHERE slug = 'default';"
+
+# Terminal 1 — 2) Cargar .env y arrancar el backend FastAPI en 127.0.0.1:8000
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+    $parts = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($parts[0].Trim(), $parts[1].Trim(), 'Process')
+}
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# Terminal 2 — 3) Arrancar el frontend Next.js en http://127.0.0.1:3000
+Set-Location D:\Projects\AUREVION\frontend
+Copy-Item .env.example .env.local -ErrorAction SilentlyContinue
+pnpm dev
+
+# Opcional — 4) Ejecutar respaldo local comprimido + verificación SHA-256
+.\scripts\backup_postgres.ps1
+# .\scripts\verify_backup.ps1 -DumpPath "D:\Development\Backups\Aurevion\<archivo>.dump"
+
+# Al terminar — 5) Detener el contenedor dev limpiamente
+docker compose -f docker-compose.dev.yml down
+```

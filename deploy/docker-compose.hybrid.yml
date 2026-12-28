@@ -1,0 +1,102 @@
+name: aurevion-hybrid
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17-trixie
+    restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      POSTGRES_DB: ${AUREVION_DB_NAME:?Set AUREVION_DB_NAME}
+      POSTGRES_USER: ${AUREVION_DB_USER:?Set AUREVION_DB_USER}
+      POSTGRES_PASSWORD: ${AUREVION_DB_PASSWORD:?Set AUREVION_DB_PASSWORD}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=60
+      - -c
+      - wal_level=replica
+    volumes:
+      - aurevion_hybrid_pgdata:/var/lib/postgresql/data
+      - ../migrations:/migrations:ro
+    networks:
+      - aurevion_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUREVION_DB_USER} -d ${AUREVION_DB_NAME}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    restart: unless-stopped
+    cpus: 1.5
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AUREVION_ENV: production
+      AUREVION_DATABASE_URL: postgresql://${AUREVION_DB_USER}:${AUREVION_DB_PASSWORD}@postgres:5432/${AUREVION_DB_NAME}
+      AUREVION_CORS_ORIGINS: ${AUREVION_CORS_ORIGINS:?Set AUREVION_CORS_ORIGINS}
+      AUREVION_ALLOW_LOCAL_DEV_AUTH_FALLBACK: "false"
+      AUREVION_LLM_PROVIDER: ${AUREVION_LLM_PROVIDER:-deterministic}
+      AUREVION_ALLOW_EXTERNAL_AI_API: ${AUREVION_ALLOW_EXTERNAL_AI_API:-false}
+    networks:
+      - aurevion_internal
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    depends_on:
+      - backend
+    networks:
+      - aurevion_internal
+
+  reverse-proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 256m
+    memswap_limit: 256m
+    depends_on:
+      - backend
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - aurevion_internal
+      - aurevion_edge
+
+volumes:
+  aurevion_hybrid_pgdata:
+    name: aurevion_hybrid_pgdata
+
+networks:
+  aurevion_internal:
+    internal: true
+  aurevion_edge:
+    driver: bridge

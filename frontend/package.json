@@ -1,8 +1,8 @@
 {
   "name": "aurevion-web",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3000",
     "build": "next build",
